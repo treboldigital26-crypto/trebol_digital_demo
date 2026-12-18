@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { COLOR_PRESETS, DEFAULT_POPUPS_LIST } from '../../components/PopupSystem';
 import DynamicLandingRenderer from '../../components/DynamicLandingRenderer';
+import AdminNavbarLottieManager from '../../components/AdminNavbarLottieManager';
 const DEFAULT_BLOGS_LIST = [];
 const DEFAULT_LANDINGS_LIST = [];
 const DEFAULT_CASOS_LIST = [];
@@ -132,6 +133,8 @@ export default function AdminPage() {
   const [selectedBlogId, setSelectedBlogId] = useState(DEFAULT_BLOGS_LIST[0]?.id || '');
   const [blogSaved, setBlogSaved] = useState(false);
   const [blogSaving, setBlogSaving] = useState(false);
+  const [blogError, setBlogError] = useState('');
+  const [blogDirty, setBlogDirty] = useState(false);
   const [blogsLoading, setBlogsLoading] = useState(true);
 
   // Casos de Éxito
@@ -977,46 +980,99 @@ export default function AdminPage() {
   // ════════════════════════════════════════════════════════════
   // BLOG FUNCTIONS
   // ════════════════════════════════════════════════════════════
+  const slugifyBlog = (text) =>
+    String(text || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+
   const currentBlog = blogsList.find((b) => b.id === selectedBlogId) || blogsList[0];
 
   const updateCurrentBlog = (fields) => {
-    const updated = { ...currentBlog, ...fields };
+    if (!currentBlog) return;
+    const synced = { ...fields };
+    if ('extracto' in fields) synced.resumen = fields.extracto;
+    if ('tiempo' in fields) synced.tiempoLectura = fields.tiempo;
+    if ('imagen' in fields) synced.imagenUrl = fields.imagen;
+    const updated = { ...currentBlog, ...synced };
     const newList = blogsList.map((b) => (b.id === currentBlog.id ? updated : b));
     setBlogsList(newList);
+    setBlogDirty(true);
+    setBlogError('');
     try {
       localStorage.setItem('trebol_blogs_list_v1', JSON.stringify(newList));
     } catch (e) { }
   };
 
   const updateBlogSection = (secIdx, fields) => {
+    if (!currentBlog) return;
     const secciones = [...(currentBlog?.content?.secciones || [])];
     secciones[secIdx] = { ...secciones[secIdx], ...fields };
-    updateCurrentBlog({ content: { ...currentBlog.content, secciones } });
+    updateCurrentBlog({ content: { ...(currentBlog.content || {}), secciones } });
   };
 
   const addBlogSection = () => {
+    if (!currentBlog) return;
     const secciones = [...(currentBlog?.content?.secciones || []), { subtitulo: 'Nueva sección', texto: '', fraseDestacada: '', bullets: [] }];
-    updateCurrentBlog({ content: { ...currentBlog.content, secciones } });
+    updateCurrentBlog({ content: { ...(currentBlog.content || {}), secciones } });
   };
 
   const removeBlogSection = (idx) => {
+    if (!currentBlog) return;
     const secciones = (currentBlog?.content?.secciones || []).filter((_, i) => i !== idx);
-    updateCurrentBlog({ content: { ...currentBlog.content, secciones } });
+    updateCurrentBlog({ content: { ...(currentBlog.content || {}), secciones } });
   };
 
-  const createNewBlog = () => {
+  const saveBlogsToServer = async (listOverride) => {
+    const payload = Array.isArray(listOverride) ? listOverride : blogsList;
+    setBlogSaving(true);
+    setBlogError('');
+    try {
+      const res = await fetch('/api/blogs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `Error del servidor (${res.status})`);
+      }
+      if (Array.isArray(data.blogs)) {
+        setBlogsList(data.blogs);
+        try { localStorage.setItem('trebol_blogs_list_v1', JSON.stringify(data.blogs)); } catch (e) { }
+      }
+      setBlogDirty(false);
+      setBlogSaved(true);
+      setTimeout(() => setBlogSaved(false), 3000);
+    } catch (e) {
+      console.warn('Error al guardar blogs en servidor:', e);
+      setBlogError(e.message || 'No se pudo guardar en el servidor. Intenta de nuevo.');
+    } finally {
+      setBlogSaving(false);
+    }
+  };
+
+  const createNewBlog = async () => {
+    const ts = Date.now();
     const newBlog = {
-      id: `blog-${Date.now()}`,
-      slug: `mi-articulo-${Date.now()}`,
+      id: `blog-${ts}`,
+      slug: `nuevo-articulo-${ts}`,
       categoria: 'Marketing',
       titulo: 'Nuevo Artículo de Blog',
       extracto: 'Descripción breve del artículo que aparece en la lista.',
+      resumen: 'Descripción breve del artículo que aparece en la lista.',
       tiempo: '5 min',
+      tiempoLectura: '5 min',
       fecha: new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }),
       autor: 'Equipo Trébol Digital',
       imagen: 'https://images.unsplash.com/photo-1486312338219-ce68d2c6f44d?auto=format&fit=crop&w=1200&q=80',
+      imagenUrl: 'https://images.unsplash.com/photo-1486312338219-ce68d2c6f44d?auto=format&fit=crop&w=1200&q=80',
       destacado: false,
-      templateStyle: 'guia_practica',
+      plantilla: 'feature',
+      status: 'published',
       content: {
         introduccion: 'Escribe aquí la introducción del artículo.',
         secciones: [
@@ -1027,34 +1083,19 @@ export default function AdminPage() {
         ctaUrl: 'https://wa.me/525564929081'
       }
     };
-    const newList = [...blogsList, newBlog];
+    const newList = [newBlog, ...blogsList];
     setBlogsList(newList);
     setSelectedBlogId(newBlog.id);
     try { localStorage.setItem('trebol_blogs_list_v1', JSON.stringify(newList)); } catch (e) { }
+    await saveBlogsToServer(newList);
   };
 
-  const deleteCurrentBlog = (idToDelete) => {
+  const deleteCurrentBlog = async (idToDelete) => {
     const newList = blogsList.filter((b) => b.id !== idToDelete);
     setBlogsList(newList);
     setSelectedBlogId(newList[0]?.id || '');
     try { localStorage.setItem('trebol_blogs_list_v1', JSON.stringify(newList)); } catch (e) { }
-  };
-
-  const saveBlogsToServer = async () => {
-    setBlogSaving(true);
-    try {
-      await fetch('/api/blogs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(blogsList)
-      });
-      setBlogSaved(true);
-      setTimeout(() => setBlogSaved(false), 2500);
-    } catch (e) {
-      console.warn('Error al guardar blogs en servidor:', e);
-    } finally {
-      setBlogSaving(false);
-    }
+    await saveBlogsToServer(newList);
   };
 
   // --- Handlers Casos de Éxito ---
@@ -1635,7 +1676,7 @@ export default function AdminPage() {
                   <button
                     onClick={() => setOpenDropdown(openDropdown === 'sistema' ? null : 'sistema')}
                     className={`px-3.5 sm:px-4 py-2 rounded-xl font-bold transition-all cursor-pointer flex items-center gap-2 shadow-sm border ${
-                      ['landings', 'popups', 'users'].includes(activeTab)
+                      ['landings', 'popups', 'navbar_lottie', 'users'].includes(activeTab)
                         ? 'bg-carbon text-white border-carbon shadow-md'
                         : 'bg-white text-carbon/80 border-neutral-200 hover:border-trebol'
                     }`}
@@ -1670,6 +1711,19 @@ export default function AdminPage() {
                         <div>
                           <span className="font-bold text-xs block">Popups & Banners</span>
                           <span className="text-[10px] text-neutral-400 font-light block">Ofertas y avisos flotantes</span>
+                        </div>
+                      </button>
+
+                      <button
+                        onClick={() => { setActiveTab('navbar_lottie'); setOpenDropdown(null); }}
+                        className={`w-full p-2.5 rounded-xl text-left flex items-center gap-3 transition-colors cursor-pointer ${
+                          activeTab === 'navbar_lottie' ? 'bg-trebol/10 text-trebol font-bold' : 'hover:bg-neutral-50 text-carbon'
+                        }`}
+                      >
+                        <Sparkles size={16} className="text-trebol shrink-0" />
+                        <div>
+                          <span className="font-bold text-xs block">Animaciones Navbar (Lottie)</span>
+                          <span className="text-[10px] text-neutral-400 font-light block">LottieFiles programables por días</span>
                         </div>
                       </button>
 
@@ -3269,9 +3323,19 @@ export default function AdminPage() {
                       <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-mono font-bold flex items-center justify-between shadow-sm">
                         <div className="flex items-center gap-2">
                           <CheckCircle2 size={16} className="text-trebol" />
-                          <span>Artículo guardado en servidor correctamente.</span>
+                          <span>Artículo guardado y publicado en servidor correctamente.</span>
                         </div>
                         <span className="text-trebol">✓ Guardado</span>
+                      </div>
+                    )}
+
+                    {blogError && (
+                      <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-mono font-bold flex items-center justify-between shadow-sm">
+                        <div className="flex items-center gap-2">
+                          <AlertCircle size={16} className="text-rose-600 shrink-0" />
+                          <span>{blogError}</span>
+                        </div>
+                        <button onClick={() => setBlogError('')} className="text-rose-500 hover:text-rose-700 cursor-pointer"><X size={14} /></button>
                       </div>
                     )}
 
@@ -3281,16 +3345,29 @@ export default function AdminPage() {
                         <div className="flex items-center gap-2">
                           <BookOpen size={20} className="text-trebol" />
                           <h2 className="text-xl font-black text-carbon tracking-tight truncate max-w-sm">{currentBlog.titulo}</h2>
+                          {blogDirty && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-mono font-bold">
+                              Sin guardar
+                            </span>
+                          )}
                         </div>
-                        <span className="text-xs font-mono text-neutral-400 block">/{currentBlog.slug} · {currentBlog.categoria}</span>
+                        <span className="text-xs font-mono text-neutral-400 block">/insights/blog/{currentBlog.slug} · {currentBlog.categoria}</span>
                       </div>
-                      <div className="flex items-center gap-3 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                         <button
                           onClick={() => updateCurrentBlog({ destacado: !currentBlog.destacado })}
-                          className={`px-4 py-2 rounded-xl font-mono text-xs font-bold cursor-pointer transition-all ${currentBlog.destacado ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-hueso text-carbon border border-neutral-200'
+                          className={`px-3.5 py-2 rounded-xl font-mono text-xs font-bold cursor-pointer transition-all ${currentBlog.destacado ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-hueso text-carbon border border-neutral-200'
                             }`}
                         >
-                          {currentBlog.destacado ? '★ Destacado' : '☆ Marcar Destacado'}
+                          {currentBlog.destacado ? '★ Destacado' : '☆ Destacar'}
+                        </button>
+                        <button
+                          onClick={() => saveBlogsToServer()}
+                          disabled={blogSaving}
+                          className="px-4 py-2 rounded-xl bg-carbon text-white font-mono text-xs font-bold flex items-center gap-1.5 hover:bg-trebol transition-colors shadow-md cursor-pointer disabled:opacity-60"
+                        >
+                          <Save size={14} />
+                          <span>{blogSaving ? 'Guardando…' : 'Guardar'}</span>
                         </button>
                         <Link
                           href={`/insights/blog/${currentBlog.slug}`}
@@ -3323,11 +3400,20 @@ export default function AdminPage() {
                               />
                             </div>
                             <div>
-                              <label className="font-bold text-carbon/80 block mb-1 font-mono">Slug (URL)</label>
+                              <div className="flex items-center justify-between mb-1">
+                                <label className="font-bold text-carbon/80 font-mono">Slug (URL)</label>
+                                <button
+                                  type="button"
+                                  onClick={() => updateCurrentBlog({ slug: slugifyBlog(currentBlog.titulo) || `articulo-${Date.now()}` })}
+                                  className="text-[10px] font-mono text-trebol hover:underline cursor-pointer"
+                                >
+                                  Generar del título
+                                </button>
+                              </div>
                               <input
                                 type="text"
                                 value={currentBlog.slug || ''}
-                                onChange={(e) => updateCurrentBlog({ slug: e.target.value.toLowerCase().replace(/\s+/g, '-') })}
+                                onChange={(e) => updateCurrentBlog({ slug: slugifyBlog(e.target.value) })}
                                 className="w-full bg-hueso border border-neutral-200 text-carbon rounded-xl p-2.5 font-mono text-xs focus:border-trebol focus:outline-none"
                               />
                             </div>
@@ -6132,6 +6218,11 @@ export default function AdminPage() {
 
                 </div>
               </div>
+            )}
+
+            {/* MÓDULO: ANIMACIONES LOTTIEFILES DEL NAVBAR */}
+            {activeTab === 'navbar_lottie' && (
+              <AdminNavbarLottieManager />
             )}
           </div>
         </div>

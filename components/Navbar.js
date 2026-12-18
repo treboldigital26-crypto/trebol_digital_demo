@@ -18,6 +18,7 @@ import {
   ArrowUpRight,
   QrCode,
 } from 'lucide-react';
+import { NavbarLottieSlot } from './NavbarLottie';
 
 // ── ISOTIPO OFICIAL TRÉBOL DIGITAL (PNG) ──
 function TrebolLogoSVG({ className = "w-6 h-6", variant = "color" }) {
@@ -87,6 +88,25 @@ export default function Navbar() {
   const dropdownRef = useRef(null);
 
   const [isMobile, setIsMobile] = useState(false);
+  const [lottieConfig, setLottieConfig] = useState({ enabled: true, animations: [] });
+
+  useEffect(() => {
+    let mounted = true;
+    fetch('/api/navbar-lottie')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (mounted && data && typeof data === 'object') {
+          setLottieConfig({
+            enabled: data.enabled !== false,
+            animations: Array.isArray(data.animations) ? data.animations : []
+          });
+        }
+      })
+      .catch(() => { });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -193,7 +213,7 @@ export default function Navbar() {
         }}
       >
         <motion.div
-          className="w-full max-w-[1750px] flex items-center justify-between pointer-events-auto backdrop-blur-xl transition-colors"
+          className="relative w-full max-w-[1750px] flex items-center justify-between pointer-events-auto backdrop-blur-xl transition-colors"
           style={{
             borderRadius: radius,
             paddingTop: padY,
@@ -207,22 +227,30 @@ export default function Navbar() {
             boxShadow: rawShadow,
           }}
         >
+          {lottieConfig.enabled && (
+            <NavbarLottieSlot animations={lottieConfig.animations} position="background" />
+          )}
 
-          {/* BRAND LOGO */}
-          <Link href="/" onClick={() => handleLinkClick('/')} className="flex items-center gap-2.5 sm:gap-3 group" aria-label="Trébol Digital">
-            <TrebolLogoSVG className="w-8 h-8 sm:w-10 sm:h-10 group-hover:rotate-180 transition-transform duration-700 ease-in-out shrink-0" />
-            <div className="flex flex-col justify-center">
-              <span className="text-base sm:text-[15.5px] font-black tracking-tight text-[#2D2E2D] leading-tight group-hover:text-[#5C9E43] transition-colors">
-                Trébol Digital
-              </span>
-              <span className="text-[8.5px] sm:text-[9px] font-semibold text-gray-400 tracking-[0.06em] uppercase mt-0.5 hidden sm:block leading-none">
-                Tenemos la suerte de encontrarnos
-              </span>
-            </div>
-          </Link>
+          {/* BRAND LOGO + LOTTIE SLOT */}
+          <div className="relative z-10 flex items-center gap-2">
+            <Link href="/" onClick={() => handleLinkClick('/')} className="flex items-center gap-2.5 sm:gap-3 group" aria-label="Trébol Digital">
+              <TrebolLogoSVG className="w-8 h-8 sm:w-10 sm:h-10 group-hover:rotate-180 transition-transform duration-700 ease-in-out shrink-0" />
+              <div className="flex flex-col justify-center">
+                <span className="text-base sm:text-[15.5px] font-black tracking-tight text-[#2D2E2D] leading-tight group-hover:text-[#5C9E43] transition-colors">
+                  Trébol Digital
+                </span>
+                <span className="text-[8.5px] sm:text-[9px] font-semibold text-gray-400 tracking-[0.06em] uppercase mt-0.5 hidden sm:block leading-none">
+                  Tenemos la suerte de encontrarnos
+                </span>
+              </div>
+            </Link>
+            {lottieConfig.enabled && (
+              <NavbarLottieSlot animations={lottieConfig.animations} position="logo" />
+            )}
+          </div>
 
           {/* DESKTOP LINKS */}
-          <div className="hidden lg:flex items-center gap-1 xl:gap-2">
+          <div className="relative z-10 hidden lg:flex items-center gap-1 xl:gap-2">
 
             <Link
               href="/"
@@ -395,7 +423,10 @@ export default function Navbar() {
           </div>
 
           {/* CTA BUTTON + SOCIAL DESKTOP */}
-          <div className="hidden lg:flex items-center gap-3">
+          <div className="relative z-10 hidden lg:flex items-center gap-3">
+            {lottieConfig.enabled && (
+              <NavbarLottieSlot animations={lottieConfig.animations} position="right" />
+            )}
             {/* Redes Sociales */}
             <div className="flex items-center gap-1.5">
               <a
@@ -453,7 +484,7 @@ export default function Navbar() {
           {/* MOBILE HAMBURGER BUTTON */}
           <button
             onClick={() => setMenuOpen(!menuOpen)}
-            className="p-2.5 text-[#2D2E2D] bg-neutral-100/90 border border-neutral-200/80 hover:bg-neutral-200/80 rounded-full lg:hidden transition-all active:scale-95 shadow-sm"
+            className="relative z-10 p-2.5 text-[#2D2E2D] bg-neutral-100/90 border border-neutral-200/80 hover:bg-neutral-200/80 rounded-full lg:hidden transition-all active:scale-95 shadow-sm"
             aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
           >
             {menuOpen ? <X size={20} /> : <Menu size={20} />}

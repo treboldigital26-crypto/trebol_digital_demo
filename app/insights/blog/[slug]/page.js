@@ -634,8 +634,14 @@ export default async function ArticuloPage({ params }) {
     );
   }
 
-  // Si tiene content con secciones estructuradas, usa TemplateDynamic; sino usa la plantilla asignada
-  const hasStructuredContent = Boolean(art.content && art.content.secciones && art.content.secciones.length > 0);
+  // Si tiene content estructurado (introducción, secciones o conclusión), usa TemplateDynamic; sino usa la plantilla asignada
+  const hasStructuredContent = Boolean(
+    art.content && (
+      art.content.introduccion ||
+      (Array.isArray(art.content.secciones) && art.content.secciones.length > 0) ||
+      art.content.conclusion
+    )
+  );
   const Template = hasStructuredContent ? TemplateDynamic : (templates[art.plantilla] || TemplateDynamic);
 
   const jsonLd = {
