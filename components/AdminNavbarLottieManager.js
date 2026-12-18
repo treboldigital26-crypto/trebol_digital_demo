@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import {
   LottiePlayer,
+  NavbarBackgroundLottie,
   getTodayDateStr,
   addDaysToDateStr,
   getEffectiveEndDate,
@@ -73,7 +74,8 @@ export default function AdminNavbarLottieManager() {
   const [saved, setSaved] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [showJsonInput, setShowJsonInput] = useState(false);
-  const [previewStatus, setPreviewStatus] = useState({ loading: false, error: '' });
+  const [previewStatus, setPreviewStatus] = useState({ loading: false, error: '', loaded: false, meta: null });
+  const [previewDarkBg, setPreviewDarkBg] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -476,7 +478,7 @@ export default function AdminNavbarLottieManager() {
                     <input
                       type="range"
                       min={20}
-                      max={currentAnim.position === 'background' ? 120 : 72}
+                      max={currentAnim.position === 'background' ? 220 : 80}
                       value={currentAnim.size || 40}
                       onChange={(e) => updateCurrentAnim({ size: Number(e.target.value) })}
                       className="w-full accent-trebol cursor-pointer"
@@ -689,28 +691,26 @@ export default function AdminNavbarLottieManager() {
                 </div>
 
                 {/* Simulación del Navbar */}
-                <div className="relative rounded-full border border-neutral-200 bg-white/95 px-4 py-2.5 shadow-md flex items-center justify-between overflow-hidden min-h-[58px]">
+                <div className={`relative rounded-full border px-4 py-2.5 shadow-md flex items-center justify-between overflow-hidden min-h-[58px] transition-colors ${previewDarkBg ? 'bg-carbon border-neutral-700 text-white' : 'bg-white/95 border-neutral-200 text-carbon'}`}>
                   {(currentAnim.position || 'logo') === 'background' && (currentAnim.lottieUrl || currentAnim.lottieJson) && (
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-35">
-                      <LottiePlayer
-                        lottieUrl={currentAnim.lottieUrl}
-                        lottieJson={currentAnim.lottieJson}
-                        size={Math.min(120, Number(currentAnim.size) || 56)}
-                        loop={currentAnim.loop !== false}
-                        speed={Number(currentAnim.speed) || 1}
-                        onStatusChange={setPreviewStatus}
-                      />
-                    </div>
+                    <NavbarBackgroundLottie
+                      lottieUrl={currentAnim.lottieUrl}
+                      lottieJson={currentAnim.lottieJson}
+                      size={Math.min(220, Math.max(24, Number(currentAnim.size) || 64))}
+                      loop={currentAnim.loop !== false}
+                      speed={Number(currentAnim.speed) || 1}
+                      onStatusChange={setPreviewStatus}
+                    />
                   )}
 
                   <div className="relative z-10 flex items-center gap-2">
-                    <img src="/images/TREBOL_01.png" alt="Trébol" className="w-7 h-7 object-contain" />
-                    <span className="text-xs font-black text-carbon">Trébol Digital</span>
+                    <img src={previewDarkBg ? '/images/TREBOL_BLANCO.png' : '/images/TREBOL_01.png'} alt="Trébol" className="w-7 h-7 object-contain" />
+                    <span className={`text-xs font-black ${previewDarkBg ? 'text-white' : 'text-carbon'}`}>Trébol Digital</span>
                     {(currentAnim.position || 'logo') === 'logo' && (currentAnim.lottieUrl || currentAnim.lottieJson) && (
                       <LottiePlayer
                         lottieUrl={currentAnim.lottieUrl}
                         lottieJson={currentAnim.lottieJson}
-                        size={Math.min(72, Number(currentAnim.size) || 36)}
+                        size={Math.min(80, Math.max(20, Number(currentAnim.size) || 36))}
                         loop={currentAnim.loop !== false}
                         speed={Number(currentAnim.speed) || 1}
                         onStatusChange={setPreviewStatus}
@@ -718,7 +718,7 @@ export default function AdminNavbarLottieManager() {
                     )}
                   </div>
 
-                  <div className="relative z-10 hidden sm:flex items-center gap-2 text-[10px] font-bold text-carbon/60">
+                  <div className={`relative z-10 hidden sm:flex items-center gap-2 text-[10px] font-bold ${previewDarkBg ? 'text-white/70' : 'text-carbon/60'}`}>
                     <span>Inicio</span>
                     <span>Soluciones</span>
                     <span>Insights</span>
@@ -729,7 +729,7 @@ export default function AdminNavbarLottieManager() {
                       <LottiePlayer
                         lottieUrl={currentAnim.lottieUrl}
                         lottieJson={currentAnim.lottieJson}
-                        size={Math.min(72, Number(currentAnim.size) || 36)}
+                        size={Math.min(80, Math.max(20, Number(currentAnim.size) || 36))}
                         loop={currentAnim.loop !== false}
                         speed={Number(currentAnim.speed) || 1}
                         onStatusChange={setPreviewStatus}
@@ -740,6 +740,24 @@ export default function AdminNavbarLottieManager() {
                     </span>
                   </div>
                 </div>
+
+                {/* Info y selector de fondo de la vista previa (sin duplicar instancia Lottie) */}
+                {(currentAnim.lottieUrl || currentAnim.lottieJson) && !previewStatus.error && (
+                  <div className="flex items-center justify-between text-[10px] font-mono text-neutral-400 pt-1">
+                    <span>
+                      {previewStatus.loaded
+                        ? `✓ Cargada (${previewStatus.meta?.w || 0}×${previewStatus.meta?.h || 0} · ${previewStatus.meta?.layers || 0} capas · ${currentAnim.speed || 1}x · ${currentAnim.size || 40}px)`
+                        : 'Cargando…'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDarkBg((v) => !v)}
+                      className="px-2.5 py-1 rounded-lg border border-neutral-200 hover:border-trebol text-carbon cursor-pointer"
+                    >
+                      {previewDarkBg ? '☀ Fondo claro' : '☾ Fondo oscuro'}
+                    </button>
+                  </div>
+                )}
 
                 {previewStatus.loading && (
                   <p className="text-[11px] font-mono text-neutral-400 text-center">Cargando animación LottieFiles…</p>

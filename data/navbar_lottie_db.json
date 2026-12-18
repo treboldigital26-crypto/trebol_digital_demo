@@ -1,0 +1,31 @@
+{
+  "enabled": true,
+  "animations": [
+    {
+      "id": "lottie-1797561114354",
+      "nombre": "Nueva Animación Navbar",
+      "lottieUrl": "https://lottie.host/170a9ca6-3de4-47c8-88b6-b4dae8ede549/GE34G6OcMz.json",
+      "lottieJson": "",
+      "position": "background",
+      "size": 220,
+      "loop": true,
+      "speed": 1.5,
+      "active": true,
+      "scheduleMode": "duration",
+      "startDate": "2026-12-17",
+      "durationDays": 7,
+      "endDate": "2026-12-23",
+      "daysOfWeek": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "linkUrl": "",
+      "tooltip": ""
+    }
+  ]
+}
