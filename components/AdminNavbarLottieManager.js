@@ -413,7 +413,7 @@ export default function AdminNavbarLottieManager() {
 
                   <div className="sm:col-span-2">
                     <div className="flex items-center justify-between mb-1">
-                      <label className="font-bold text-carbon/80 font-mono">URL JSON de LottieFiles</label>
+                      <label className="font-bold text-carbon/80 font-mono">URL de LottieFiles (.lottie o .json)</label>
                       <button
                         type="button"
                         onClick={() => setShowJsonInput((v) => !v)}
@@ -427,11 +427,11 @@ export default function AdminNavbarLottieManager() {
                       type="url"
                       value={currentAnim.lottieUrl || ''}
                       onChange={(e) => updateCurrentAnim({ lottieUrl: e.target.value })}
-                      placeholder="https://lottie.host/.../animacion.json"
+                      placeholder="https://lottie.host/.../animacion.lottie o .json"
                       className="w-full bg-hueso border border-neutral-200 text-carbon rounded-xl p-2.5 font-mono text-xs focus:border-trebol focus:outline-none"
                     />
                     <p className="text-[10px] text-neutral-400 mt-1">
-                      En LottieFiles, copia el enlace <strong>Lottie JSON (.json)</strong> desde &ldquo;Asset Link&rdquo; o pega el archivo JSON directamente.
+                      Acepta enlaces <strong>.lottie</strong> y <strong>.json</strong> directos de LottieFiles (Asset Link), o puedes pegar el JSON directamente.
                     </p>
                   </div>
 
@@ -748,13 +748,13 @@ export default function AdminNavbarLottieManager() {
                 {previewStatus.error && (
                   <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-mono flex items-start gap-2">
                     <AlertCircle size={14} className="shrink-0 mt-0.5" />
-                    <span>{previewStatus.error}. Verifica que la URL apunte a un archivo .json público de LottieFiles o pega el JSON directamente.</span>
+                    <span>{previewStatus.error}. Verifica que la URL apunte a un archivo .lottie o .json público de LottieFiles o pega el JSON directamente.</span>
                   </div>
                 )}
 
                 {!currentAnim.lottieUrl && !currentAnim.lottieJson && (
                   <div className="p-4 rounded-2xl bg-hueso border border-dashed border-neutral-300 text-center text-[11px] text-neutral-500">
-                    Pega una URL <strong>.json</strong> de LottieFiles (ej. <code className="text-[10px]">https://lottie.host/.../anim.json</code>) o pega el JSON directo para ver la vista previa en vivo.
+                    Pega una URL <strong>.lottie</strong> o <strong>.json</strong> de LottieFiles (ej. <code className="text-[10px]">https://lottie.host/.../anim.lottie</code>) o pega el JSON directo para ver la vista previa en vivo.
                   </div>
                 )}
               </div>

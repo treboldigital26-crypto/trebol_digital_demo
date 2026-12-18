@@ -6,6 +6,120 @@ import Lottie from 'lottie-react';
 
 const lottieCache = new Map();
 
+async function inflateRawBytes(bytes) {
+  if (typeof DecompressionStream === 'undefined') {
+    throw new Error('Tu navegador no soporta descompresión .lottie; usa el enlace .json');
+  }
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  const ab = await new Response(stream).arrayBuffer();
+  return new Uint8Array(ab);
+}
+
+async function extractLottieJsonFromZip(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  const view = new DataView(arrayBuffer);
+  const decoder = new TextDecoder('utf-8');
+
+  // Locate End of Central Directory (EOCD) signature 0x06054b50
+  let eocdOffset = -1;
+  const minOffset = Math.max(0, bytes.length - 65557);
+  for (let i = bytes.length - 22; i >= minOffset; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset === -1) {
+    throw new Error('Archivo .lottie inválido (no se encontró directorio ZIP)');
+  }
+
+  const totalEntries = view.getUint16(eocdOffset + 10, true);
+  const cdOffset = view.getUint32(eocdOffset + 16, true);
+
+  const entries = new Map();
+  let ptr = cdOffset;
+  for (let i = 0; i < totalEntries; i++) {
+    if (ptr + 46 > bytes.length || view.getUint32(ptr, true) !== 0x02014b50) break;
+    const method = view.getUint16(ptr + 10, true);
+    const compressedSize = view.getUint32(ptr + 20, true);
+    const fileNameLen = view.getUint16(ptr + 28, true);
+    const extraLen = view.getUint16(ptr + 30, true);
+    const commentLen = view.getUint16(ptr + 32, true);
+    const localHeaderOffset = view.getUint32(ptr + 42, true);
+    const fileName = decoder.decode(bytes.subarray(ptr + 46, ptr + 46 + fileNameLen));
+
+    entries.set(fileName, { method, compressedSize, localHeaderOffset });
+    ptr += 46 + fileNameLen + extraLen + commentLen;
+  }
+
+  const readEntryText = async (entry) => {
+    const lh = entry.localHeaderOffset;
+    if (view.getUint32(lh, true) !== 0x04034b50) {
+      throw new Error('Cabecera ZIP inválida en archivo .lottie');
+    }
+    const nameLen = view.getUint16(lh + 26, true);
+    const extraLen = view.getUint16(lh + 28, true);
+    const dataStart = lh + 30 + nameLen + extraLen;
+    const raw = bytes.subarray(dataStart, dataStart + entry.compressedSize);
+
+    if (entry.method === 0) {
+      return decoder.decode(raw);
+    }
+    if (entry.method === 8) {
+      const inflated = await inflateRawBytes(raw);
+      return decoder.decode(inflated);
+    }
+    throw new Error(`Método de compresión ZIP no soportado (${entry.method})`);
+  };
+
+  // Try manifest.json first (dotLottie v1 & v2)
+  const manifestEntry = entries.get('manifest.json');
+  if (manifestEntry) {
+    try {
+      const manifest = JSON.parse(await readEntryText(manifestEntry));
+      const firstAnim = Array.isArray(manifest?.animations) ? manifest.animations[0] : null;
+      const animId = typeof firstAnim === 'string' ? firstAnim : firstAnim?.id;
+      if (animId) {
+        const candidates = [
+          `animations/${animId}.json`,
+          `a/${animId}.json`,
+          `${animId}.json`,
+          animId,
+        ];
+        for (const pathKey of candidates) {
+          if (entries.has(pathKey)) {
+            return JSON.parse(await readEntryText(entries.get(pathKey)));
+          }
+        }
+      }
+    } catch {
+      // Fallback to scanning animation JSON entries below
+    }
+  }
+
+  // Fallback: find first animation JSON inside animations/ or a/ or root
+  const jsonPaths = Array.from(entries.keys()).filter(
+    (name) => name.toLowerCase().endsWith('.json') && name.toLowerCase() !== 'manifest.json'
+  );
+  jsonPaths.sort((a, b) => {
+    const score = (n) => (n.startsWith('animations/') || n.startsWith('a/') ? 0 : 1);
+    return score(a) - score(b);
+  });
+
+  for (const p of jsonPaths) {
+    try {
+      const parsed = JSON.parse(await readEntryText(entries.get(p)));
+      if (parsed && typeof parsed === 'object' && (parsed.layers || parsed.v)) {
+        return parsed;
+      }
+    } catch {
+      // continue searching
+    }
+  }
+
+  throw new Error('No se encontró ninguna animación JSON válida dentro del archivo .lottie');
+}
+
 export function getTodayDateStr(now = new Date()) {
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
@@ -126,14 +240,23 @@ export function LottiePlayer({
     onStatusChange?.({ loading: true, error: '' });
 
     fetch(url)
-      .then((res) => {
+      .then(async (res) => {
         if (!res.ok) throw new Error(`Error HTTP ${res.status}`);
-        return res.json();
+        const buffer = await res.arrayBuffer();
+        const header = new Uint8Array(buffer, 0, Math.min(2, buffer.byteLength));
+        const isZip = header.length >= 2 && header[0] === 0x50 && header[1] === 0x4b;
+
+        if (isZip || url.toLowerCase().split('?')[0].endsWith('.lottie')) {
+          return extractLottieJsonFromZip(buffer);
+        }
+
+        const text = new TextDecoder('utf-8').decode(buffer);
+        return JSON.parse(text);
       })
       .then((json) => {
         if (cancelled) return;
         if (!json || typeof json !== 'object') {
-          throw new Error('La URL no devolvió un JSON de Lottie válido');
+          throw new Error('La URL no devolvió una animación Lottie válida');
         }
         lottieCache.set(url, json);
         setAnimationData(json);
