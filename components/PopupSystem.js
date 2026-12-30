@@ -69,6 +69,7 @@ export default function PopupSystem() {
   const [countdown, setCountdown] = useState(900);
 
   useEffect(() => {
+    let isMounted = true;
     try {
       // Limpiar versiones antiguas del localStorage
       localStorage.removeItem('trebol_popups_list_v1');
@@ -83,6 +84,17 @@ export default function PopupSystem() {
       console.warn('Error loading popups list', e);
     }
 
+    // Cargar popups publicados desde servidor para todos los visitantes
+    fetch('/api/popups')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (isMounted && Array.isArray(data) && data.length > 0) {
+          setPopupsList(data);
+          try { localStorage.setItem('trebol_popups_list_v4', JSON.stringify(data)); } catch (e) {}
+        }
+      })
+      .catch(() => {});
+
     // Listener para disparo manual desde el panel de administración
     const handlePreview = (e) => {
       const popupData = e.detail;
@@ -92,7 +104,10 @@ export default function PopupSystem() {
       }
     };
     window.addEventListener('trebol:preview-popup', handlePreview);
-    return () => window.removeEventListener('trebol:preview-popup', handlePreview);
+    return () => {
+      isMounted = false;
+      window.removeEventListener('trebol:preview-popup', handlePreview);
+    };
   }, []);
 
   // Lógica de Triggers: Buscar ÚNICAMENTE EL ÚNICO POPUP ACTIVO

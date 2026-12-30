@@ -67,6 +67,35 @@ const BLOG_TEMPLATES = [
 
 const BLOG_CATEGORIAS = ['Inteligencia Artificial', 'Marketing', 'Estrategia', 'Organizacional', 'Desarrollo Web', 'ERP & Apps', 'Social Media'];
 
+const TAB_PERMISSIONS = {
+  leads: 'manage_crm',
+  tarjetas: 'edit_tarjetas',
+  blogs: 'edit_blogs',
+  casos: 'edit_casos',
+  recursos: ['edit_blogs', 'edit_landings'],
+  talleres: ['edit_blogs', 'edit_landings'],
+  testimonios: ['edit_casos', 'edit_blogs'],
+  clientes: ['edit_casos', 'edit_landings'],
+  landings: 'edit_landings',
+  popups: 'manage_popups',
+  navbar_lottie: ['manage_popups', 'edit_landings'],
+  users: 'manage_users'
+};
+
+function userHasPermission(user, required) {
+  if (!user) return false;
+  if (user.role === 'super_admin') return true;
+  if (!required) return true;
+  const perms = Array.isArray(user.permissions) ? user.permissions : [];
+  if (Array.isArray(required)) return required.some((p) => perms.includes(p));
+  return perms.includes(required);
+}
+
+function getFirstAllowedTab(user) {
+  const orderedTabs = ['leads', 'tarjetas', 'blogs', 'casos', 'recursos', 'talleres', 'testimonios', 'clientes', 'landings', 'popups', 'users'];
+  return orderedTabs.find((tab) => userHasPermission(user, TAB_PERMISSIONS[tab])) || 'blogs';
+}
+
 export default function AdminPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecking, setAuthChecking] = useState(true);
@@ -97,6 +126,9 @@ export default function AdminPage() {
         if (data.ok && data.user) {
           setIsAuthenticated(true);
           setCurrentUser(data.user);
+          setActiveTab((prev) =>
+            userHasPermission(data.user, TAB_PERMISSIONS[prev]) ? prev : getFirstAllowedTab(data.user)
+          );
         } else {
           setIsAuthenticated(false);
           setCurrentUser(null);
@@ -222,21 +254,29 @@ export default function AdminPage() {
         body: JSON.stringify(payload)
       });
       const data = await res.json();
-      if (data.ok) {
+      if (res.ok && data.ok) {
         setRecursoModalOpen(false);
         setRecursoForm({ id: '', tipo: 'Plantilla', formato: '.PDF', descargas: '1,000+ descargas', titulo: '', desc: '', tags: 'Marketing, Estrategia', downloadUrl: '#' });
         reloadRecursos();
+      } else {
+        alert(data.error || 'No se pudo guardar el recurso.');
       }
     } catch (err) {
       console.warn('Error al guardar recurso:', err);
+      alert('Error de conexión al guardar recurso.');
     }
   };
 
   const handleDeleteRecurso = async (id) => {
     if (!confirm('¿Estás seguro de eliminar este recurso descargable?')) return;
     try {
-      await fetch(`/api/recursos/${id}`, { method: 'DELETE' });
-      setRecursosList((prev) => prev.filter((r) => r.id !== id));
+      const res = await fetch(`/api/recursos/${id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        setRecursosList((prev) => prev.filter((r) => r.id !== id));
+      } else {
+        alert(data.error || 'No se pudo eliminar el recurso.');
+      }
     } catch (err) {
       console.warn('Error al eliminar recurso:', err);
     }
@@ -262,21 +302,29 @@ export default function AdminPage() {
         body: JSON.stringify(payload)
       });
       const data = await res.json();
-      if (data.ok) {
+      if (res.ok && data.ok) {
         setTallerModalOpen(false);
         setTallerForm({ id: '', titulo: '', tipo: 'Workshop', modalidad: 'Online en Vivo', duracion: '4 Horas', fecha: 'A Convenir', hora: '10:00 AM', precio: 'Gratuito', cupos: 'Quedan 5 lugares', desc: '', imagen: '', temas: '', reservarUrl: '/agenda' });
         reloadTalleres();
+      } else {
+        alert(data.error || 'No se pudo guardar el taller.');
       }
     } catch (err) {
       console.warn('Error al guardar taller:', err);
+      alert('Error de conexión al guardar taller.');
     }
   };
 
   const handleDeleteTaller = async (id) => {
     if (!confirm('¿Estás seguro de eliminar este taller o curso?')) return;
     try {
-      await fetch(`/api/talleres/${id}`, { method: 'DELETE' });
-      setTalleresList((prev) => prev.filter((t) => t.id !== id));
+      const res = await fetch(`/api/talleres/${id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        setTalleresList((prev) => prev.filter((t) => t.id !== id));
+      } else {
+        alert(data.error || 'No se pudo eliminar el taller.');
+      }
     } catch (err) {
       console.warn('Error al eliminar taller:', err);
     }
@@ -310,12 +358,15 @@ export default function AdminPage() {
         body: JSON.stringify(clientesForm)
       });
       const data = await res.json();
-      if (data.ok) {
+      if (res.ok && data.ok) {
         setClientesSaved(true);
         setTimeout(() => setClientesSaved(false), 3000);
+      } else {
+        alert(data.error || 'No se pudo guardar la configuración de clientes.');
       }
     } catch (err) {
       console.warn('Error al guardar clientes:', err);
+      alert('Error de conexión al guardar clientes.');
     } finally {
       setClientesSaving(false);
     }
@@ -393,8 +444,13 @@ export default function AdminPage() {
   const handleDeleteUser = async (id) => {
     if (!confirm('¿Estás seguro de eliminar este usuario del sistema?')) return;
     try {
-      await fetch(`/api/users/${id}`, { method: 'DELETE' });
-      setUsersList((prev) => prev.filter((u) => u.id !== id));
+      const res = await fetch(`/api/users/${id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        setUsersList((prev) => prev.filter((u) => u.id !== id));
+      } else {
+        alert(data.error || 'No se pudo eliminar el usuario.');
+      }
     } catch (err) {
       console.warn('Error al eliminar usuario:', err);
     }
@@ -423,6 +479,20 @@ export default function AdminPage() {
     }
   };
 
+  const handleTestEmailNotification = async () => {
+    try {
+      const res = await fetch('/api/notifications/test', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        alert(`Correo de prueba enviado correctamente (${data.provider}) a: ${(data.to || []).join(', ')}`);
+      } else {
+        alert(data.reason || data.error || 'No se pudo enviar el correo de prueba.');
+      }
+    } catch (e) {
+      alert('Error de conexión al probar el envío de correo.');
+    }
+  };
+
   const createNewCita = async () => {
     const timestamp = Date.now();
     const newCita = {
@@ -445,7 +515,7 @@ export default function AdminPage() {
       await fetch('/api/citas', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newCita)
+        body: JSON.stringify({ ...newCita, skipNotification: true })
       });
     } catch (e) {
       console.warn('Error al crear cita:', e);
@@ -455,37 +525,51 @@ export default function AdminPage() {
   const deleteCita = async (id) => {
     if (!confirm('¿Estás seguro de eliminar esta cita de la agenda?')) return;
     try {
-      await fetch(`/api/citas/${id}`, { method: 'DELETE' });
-      setCitasList((prev) => prev.filter((c) => c.id !== id));
+      const res = await fetch(`/api/citas/${id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        setCitasList((prev) => prev.filter((c) => c.id !== id));
+      } else {
+        alert(data.error || 'No se pudo eliminar la cita.');
+      }
     } catch (e) {
       console.warn('Error al eliminar cita:', e);
     }
   };
 
   useEffect(() => {
+    if (!isAuthenticated || !currentUser) return;
     let isMounted = true;
 
-    // Cargar citas
-    fetch('/api/citas')
-      .then((r) => r.json())
-      .then((data) => {
-        if (isMounted && Array.isArray(data)) setCitasList(data);
-      })
-      .catch((e) => console.warn('Error al cargar citas:', e))
-      .finally(() => { if (isMounted) setCitasLoading(false); });
+    // Cargar citas (solo si tiene permiso CRM)
+    if (userHasPermission(currentUser, TAB_PERMISSIONS.leads)) {
+      fetch('/api/citas')
+        .then((r) => (r.ok ? r.json() : []))
+        .then((data) => {
+          if (isMounted && Array.isArray(data)) setCitasList(data);
+        })
+        .catch((e) => console.warn('Error al cargar citas:', e))
+        .finally(() => { if (isMounted) setCitasLoading(false); });
+    } else {
+      setCitasLoading(false);
+    }
 
-    // Cargar usuarios
-    fetch('/api/users')
-      .then((r) => r.json())
-      .then((data) => {
-        if (isMounted && Array.isArray(data)) setUsersList(data);
-      })
-      .catch((e) => console.warn('Error al cargar usuarios:', e))
-      .finally(() => { if (isMounted) setUsersLoading(false); });
+    // Cargar usuarios (solo si tiene permiso manage_users)
+    if (userHasPermission(currentUser, TAB_PERMISSIONS.users)) {
+      fetch('/api/users')
+        .then((r) => (r.ok ? r.json() : []))
+        .then((data) => {
+          if (isMounted && Array.isArray(data)) setUsersList(data);
+        })
+        .catch((e) => console.warn('Error al cargar usuarios:', e))
+        .finally(() => { if (isMounted) setUsersLoading(false); });
+    } else {
+      setUsersLoading(false);
+    }
 
     // Cargar recursos
     fetch('/api/recursos')
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : []))
       .then((data) => {
         if (isMounted && Array.isArray(data)) setRecursosList(data);
       })
@@ -494,7 +578,7 @@ export default function AdminPage() {
 
     // Cargar talleres
     fetch('/api/talleres')
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : []))
       .then((data) => {
         if (isMounted && Array.isArray(data)) setTalleresList(data);
       })
@@ -503,7 +587,7 @@ export default function AdminPage() {
 
     // Cargar clientes
     fetch('/api/clientes')
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (isMounted && data) {
           setClientesForm({
@@ -520,7 +604,7 @@ export default function AdminPage() {
 
     // Cargar tarjetas desde servidor
     fetch('/api/tarjetas')
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : []))
       .then((data) => {
         if (isMounted && Array.isArray(data) && data.length > 0) {
           setTarjetasList(data);
@@ -530,40 +614,54 @@ export default function AdminPage() {
       .catch((e) => console.warn('Error al cargar tarjetas:', e))
       .finally(() => { if (isMounted) setTarjetasLoading(false); });
 
-    try {
-      const auth = sessionStorage.getItem('trebol_admin_authenticated');
-      const savedUserStr = sessionStorage.getItem('trebol_admin_user');
-      if (auth === 'true' && isMounted) {
-        setIsAuthenticated(true);
-        if (savedUserStr) {
-          try { setCurrentUser(JSON.parse(savedUserStr)); } catch (e) {}
+    // Cargar popups desde servidor (con fallback local)
+    fetch('/api/popups')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!isMounted) return;
+        if (Array.isArray(data) && data.length > 0) {
+          setPopupsList(data);
+          setSelectedPopupId(data[0].id);
+          try { localStorage.setItem('trebol_popups_list_v4', JSON.stringify(data)); } catch (e) {}
         } else {
-          setCurrentUser({ username: 'admin', name: 'Gadiel Palma', role: 'super_admin', permissions: ['manage_users', 'edit_landings', 'edit_blogs', 'edit_casos', 'edit_tarjetas', 'manage_crm', 'manage_popups'] });
+          try {
+            const savedList = localStorage.getItem('trebol_popups_list_v4');
+            if (savedList) {
+              const parsed = JSON.parse(savedList);
+              if (Array.isArray(parsed)) setPopupsList(parsed);
+            }
+          } catch (e) {}
         }
-      }
+      })
+      .catch(() => {});
 
-      const savedList = localStorage.getItem('trebol_popups_list_v4');
-      if (savedList && isMounted) {
-        setPopupsList(JSON.parse(savedList));
-      } else if (isMounted) {
-        setPopupsList(DEFAULT_POPUPS_LIST);
-        try { localStorage.setItem('trebol_popups_list_v4', JSON.stringify(DEFAULT_POPUPS_LIST)); } catch (e) {}
-      }
-
-      const savedLandings = localStorage.getItem('trebol_landings_list_v1');
-      if (savedLandings && isMounted) {
-        const parsed = JSON.parse(savedLandings);
-        if (parsed.some((l) => l.id === 'landing-campana-desarrollo-web')) {
-          setLandingsList(parsed);
+    // Cargar landings desde servidor (con fallback local)
+    fetch('/api/landings')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!isMounted) return;
+        if (Array.isArray(data) && data.length > 0) {
+          setLandingsList(data);
+          setSelectedLandingId(data[0].id);
+          try { localStorage.setItem('trebol_landings_list_v1', JSON.stringify(data)); } catch (e) {}
+        } else {
+          try {
+            const savedLandings = localStorage.getItem('trebol_landings_list_v1');
+            if (savedLandings) {
+              const parsed = JSON.parse(savedLandings);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                setLandingsList(parsed);
+                setSelectedLandingId(parsed[0].id);
+              }
+            }
+          } catch (e) {}
         }
-      }
-    } catch (e) {
-      console.warn(e);
-    }
+      })
+      .catch(() => {});
 
     // Cargar blogs desde servidor
     fetch('/api/blogs')
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : []))
       .then((data) => {
         if (isMounted && Array.isArray(data) && data.length > 0) {
           setBlogsList(data);
@@ -576,7 +674,7 @@ export default function AdminPage() {
 
     // Cargar casos desde servidor
     fetch('/api/casos')
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : []))
       .then((data) => {
         if (isMounted && Array.isArray(data) && data.length > 0) {
           setCasosList(data);
@@ -589,7 +687,7 @@ export default function AdminPage() {
 
     // Cargar testimonios desde servidor
     fetch('/api/testimonios')
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : []))
       .then((data) => {
         if (isMounted && Array.isArray(data) && data.length > 0) {
           const normalized = data.map((t) => {
@@ -621,7 +719,7 @@ export default function AdminPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isAuthenticated, currentUser]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -639,6 +737,9 @@ export default function AdminPage() {
       if (res.ok && data.ok && data.user) {
         setIsAuthenticated(true);
         setCurrentUser(data.user);
+        setActiveTab((prev) =>
+          userHasPermission(data.user, TAB_PERMISSIONS[prev]) ? prev : getFirstAllowedTab(data.user)
+        );
         setErrorMsg('');
         setLockoutSeconds(0);
       } else {
@@ -658,8 +759,44 @@ export default function AdminPage() {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
     } catch (err) { }
+    try {
+      sessionStorage.removeItem('trebol_admin_authenticated');
+      sessionStorage.removeItem('trebol_admin_user');
+    } catch (err) { }
     setIsAuthenticated(false);
     setCurrentUser(null);
+  };
+
+  const canAccessTab = (tab) => userHasPermission(currentUser, TAB_PERMISSIONS[tab]);
+
+  const syncPopupsToServer = async (list) => {
+    try {
+      const res = await fetch('/api/popups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(list)
+      });
+      if (!res.ok) {
+        console.warn('Error al sincronizar popups con servidor:', res.status);
+      }
+    } catch (e) {
+      console.warn('Error de red al sincronizar popups:', e);
+    }
+  };
+
+  const syncLandingsToServer = async (list) => {
+    try {
+      const res = await fetch('/api/landings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(list)
+      });
+      if (!res.ok) {
+        console.warn('Error al sincronizar landings con servidor:', res.status);
+      }
+    } catch (e) {
+      console.warn('Error de red al sincronizar landings:', e);
+    }
   };
 
   const getLandingLiveUrl = (slug) => {
@@ -701,6 +838,7 @@ export default function AdminPage() {
     } catch (e) {
       console.warn(e);
     }
+    syncPopupsToServer(newList);
   };
 
   const updateCurrentLanding = (updatedFields) => {
@@ -732,6 +870,7 @@ export default function AdminPage() {
     } catch (e) {
       console.warn(e);
     }
+    syncLandingsToServer(newList);
   };
 
   // ════════════════════════════════════════════════════════════
@@ -908,6 +1047,7 @@ export default function AdminPage() {
     try {
       localStorage.setItem('trebol_popups_list_v4', JSON.stringify(newList));
     } catch (e) { }
+    syncPopupsToServer(newList);
   };
 
   const createNewLanding = () => {
@@ -957,6 +1097,7 @@ export default function AdminPage() {
     try {
       localStorage.setItem('trebol_landings_list_v1', JSON.stringify(newList));
     } catch (e) { }
+    syncLandingsToServer(newList);
   };
 
   const deleteCurrentPopup = (idToDelete) => {
@@ -966,6 +1107,7 @@ export default function AdminPage() {
     try {
       localStorage.setItem('trebol_popups_list_v4', JSON.stringify(newList));
     } catch (e) { }
+    syncPopupsToServer(newList);
   };
 
   const deleteCurrentLanding = (idToDelete) => {
@@ -975,6 +1117,7 @@ export default function AdminPage() {
     try {
       localStorage.setItem('trebol_landings_list_v1', JSON.stringify(newList));
     } catch (e) { }
+    syncLandingsToServer(newList);
   };
 
   // ════════════════════════════════════════════════════════════
@@ -1158,26 +1301,39 @@ export default function AdminPage() {
     try { localStorage.setItem('trebol_casos_list_v1', JSON.stringify(newList)); } catch (e) { }
   };
 
-  const restoreDefaultCasos = () => {
-    setCasosList(DEFAULT_CASOS_LIST);
-    if (DEFAULT_CASOS_LIST.length > 0) {
-      setSelectedCasoId(DEFAULT_CASOS_LIST[0].id);
+  const restoreDefaultCasos = async () => {
+    if (!confirm('¿Recargar los casos de éxito guardados desde el servidor? Se descartarán cambios sin guardar.')) return;
+    try {
+      const res = await fetch('/api/casos');
+      const data = await res.json();
+      if (res.ok && Array.isArray(data)) {
+        setCasosList(data);
+        setSelectedCasoId(data[0]?.id || '');
+        try { localStorage.setItem('trebol_casos_list_v1', JSON.stringify(data)); } catch (e) { }
+      }
+    } catch (e) {
+      console.warn('Error al recargar casos:', e);
     }
-    try { localStorage.setItem('trebol_casos_list_v1', JSON.stringify(DEFAULT_CASOS_LIST)); } catch (e) { }
   };
 
   const saveCasosToServer = async () => {
     setCasosSaving(true);
     try {
-      await fetch('/api/casos', {
+      const res = await fetch('/api/casos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(casosList)
       });
-      setCasosSaved(true);
-      setTimeout(() => setCasosSaved(false), 2500);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        setCasosSaved(true);
+        setTimeout(() => setCasosSaved(false), 2500);
+      } else {
+        alert(data.error || 'No se pudieron guardar los casos en el servidor.');
+      }
     } catch (e) {
       console.warn('Error al guardar casos en servidor:', e);
+      alert('Error de conexión al guardar casos.');
     } finally {
       setCasosSaving(false);
     }
@@ -1230,26 +1386,39 @@ export default function AdminPage() {
     try { localStorage.setItem('trebol_testimonios_list_v1', JSON.stringify(newList)); } catch (e) { }
   };
 
-  const restoreDefaultTestimonios = () => {
-    setTestimoniosList(DEFAULT_TESTIMONIOS_LIST);
-    if (DEFAULT_TESTIMONIOS_LIST.length > 0) {
-      setSelectedTestimonioId(DEFAULT_TESTIMONIOS_LIST[0].id);
+  const restoreDefaultTestimonios = async () => {
+    if (!confirm('¿Recargar los testimonios guardados desde el servidor? Se descartarán cambios sin guardar.')) return;
+    try {
+      const res = await fetch('/api/testimonios');
+      const data = await res.json();
+      if (res.ok && Array.isArray(data)) {
+        setTestimoniosList(data);
+        setSelectedTestimonioId(data[0]?.id || '');
+        try { localStorage.setItem('trebol_testimonios_list_v1', JSON.stringify(data)); } catch (e) { }
+      }
+    } catch (e) {
+      console.warn('Error al recargar testimonios:', e);
     }
-    try { localStorage.setItem('trebol_testimonios_list_v1', JSON.stringify(DEFAULT_TESTIMONIOS_LIST)); } catch (e) { }
   };
 
   const saveTestimoniosToServer = async () => {
     setTestimoniosSaving(true);
     try {
-      await fetch('/api/testimonios', {
+      const res = await fetch('/api/testimonios', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(testimoniosList)
       });
-      setTestimoniosSaved(true);
-      setTimeout(() => setTestimoniosSaved(false), 2500);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        setTestimoniosSaved(true);
+        setTimeout(() => setTestimoniosSaved(false), 2500);
+      } else {
+        alert(data.error || 'No se pudieron guardar los testimonios en el servidor.');
+      }
     } catch (e) {
       console.warn('Error al guardar testimonios en servidor:', e);
+      alert('Error de conexión al guardar testimonios.');
     } finally {
       setTestimoniosSaving(false);
     }
@@ -1310,10 +1479,15 @@ export default function AdminPage() {
 
   const deleteCurrentTarjeta = async (idOrSlug) => {
     try {
-      await fetch(`/api/tarjetas/${idOrSlug}`, { method: 'DELETE' });
-      const newList = tarjetasList.filter((t) => t.id !== idOrSlug && t.slug !== idOrSlug);
-      setTarjetasList(newList);
-      setSelectedTarjetaId(newList[0]?.id || '');
+      const res = await fetch(`/api/tarjetas/${idOrSlug}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        const newList = tarjetasList.filter((t) => t.id !== idOrSlug && t.slug !== idOrSlug);
+        setTarjetasList(newList);
+        setSelectedTarjetaId(newList[0]?.id || '');
+      } else {
+        alert(data.error || 'No se pudo eliminar la tarjeta.');
+      }
     } catch (e) {
       console.warn('Error al eliminar tarjeta:', e);
     }
@@ -1323,15 +1497,21 @@ export default function AdminPage() {
     if (!currentTarjeta) return;
     setTarjetaSaving(true);
     try {
-      await fetch('/api/tarjetas', {
+      const res = await fetch('/api/tarjetas', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(currentTarjeta)
       });
-      setTarjetaSaved(true);
-      setTimeout(() => setTarjetaSaved(false), 2500);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        setTarjetaSaved(true);
+        setTimeout(() => setTarjetaSaved(false), 2500);
+      } else {
+        alert(data.error || 'No se pudo guardar la tarjeta en el servidor.');
+      }
     } catch (e) {
       console.warn('Error al guardar tarjeta en servidor:', e);
+      alert('Error de conexión al guardar tarjeta.');
     } finally {
       setTarjetaSaving(false);
     }
@@ -1528,6 +1708,7 @@ export default function AdminPage() {
               <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 font-mono text-xs z-50 w-full md:w-auto">
 
                 {/* 1. DESPLEGABLE: COMERCIAL & CRM */}
+                {(canAccessTab('leads') || canAccessTab('tarjetas')) && (
                 <div className="relative">
                   <button
                     onClick={() => setOpenDropdown(openDropdown === 'comercial' ? null : 'comercial')}
@@ -1544,6 +1725,7 @@ export default function AdminPage() {
 
                   {openDropdown === 'comercial' && (
                     <div className="absolute top-full left-0 mt-2 w-64 bg-white border border-neutral-200 rounded-2xl p-2 shadow-2xl z-50 space-y-1">
+                      {canAccessTab('leads') && (
                       <button
                         onClick={() => { setActiveTab('leads'); setOpenDropdown(null); }}
                         className={`w-full p-2.5 rounded-xl text-left flex items-center gap-3 transition-colors cursor-pointer ${
@@ -1556,7 +1738,9 @@ export default function AdminPage() {
                           <span className="text-[10px] text-neutral-400 font-light block">Leads, bitácora y reuniones</span>
                         </div>
                       </button>
+                      )}
 
+                      {canAccessTab('tarjetas') && (
                       <button
                         onClick={() => { setActiveTab('tarjetas'); setOpenDropdown(null); }}
                         className={`w-full p-2.5 rounded-xl text-left flex items-center gap-3 transition-colors cursor-pointer ${
@@ -1569,11 +1753,14 @@ export default function AdminPage() {
                           <span className="text-[10px] text-neutral-400 font-light block">Tarjetas y personal corporativo</span>
                         </div>
                       </button>
+                      )}
                     </div>
                   )}
                 </div>
+                )}
 
                 {/* 2. DESPLEGABLE: GESTIÓN DE CONTENIDOS */}
+                {(['blogs', 'casos', 'recursos', 'talleres', 'testimonios', 'clientes'].some(canAccessTab)) && (
                 <div className="relative">
                   <button
                     onClick={() => setOpenDropdown(openDropdown === 'contenidos' ? null : 'contenidos')}
@@ -1590,6 +1777,7 @@ export default function AdminPage() {
 
                   {openDropdown === 'contenidos' && (
                     <div className="absolute top-full left-1/2 -translate-x-1/2 md:translate-x-0 md:left-0 mt-2 w-64 bg-white border border-neutral-200 rounded-2xl p-2 shadow-2xl z-50 space-y-1">
+                      {canAccessTab('blogs') && (
                       <button
                         onClick={() => { setActiveTab('blogs'); setOpenDropdown(null); }}
                         className={`w-full p-2.5 rounded-xl text-left flex items-center gap-3 transition-colors cursor-pointer ${
@@ -1602,7 +1790,9 @@ export default function AdminPage() {
                           <span className="text-[10px] text-neutral-400 font-light block">Editoriales y publicaciones</span>
                         </div>
                       </button>
+                      )}
 
+                      {canAccessTab('casos') && (
                       <button
                         onClick={() => { setActiveTab('casos'); setOpenDropdown(null); }}
                         className={`w-full p-2.5 rounded-xl text-left flex items-center gap-3 transition-colors cursor-pointer ${
@@ -1615,7 +1805,9 @@ export default function AdminPage() {
                           <span className="text-[10px] text-neutral-400 font-light block">Portafolio y métricas B2B</span>
                         </div>
                       </button>
+                      )}
 
+                      {canAccessTab('recursos') && (
                       <button
                         onClick={() => { setActiveTab('recursos'); setOpenDropdown(null); }}
                         className={`w-full p-2.5 rounded-xl text-left flex items-center gap-3 transition-colors cursor-pointer ${
@@ -1628,7 +1820,9 @@ export default function AdminPage() {
                           <span className="text-[10px] text-neutral-400 font-light block">Plantillas, guías y PDFs</span>
                         </div>
                       </button>
+                      )}
 
+                      {canAccessTab('talleres') && (
                       <button
                         onClick={() => { setActiveTab('talleres'); setOpenDropdown(null); }}
                         className={`w-full p-2.5 rounded-xl text-left flex items-center gap-3 transition-colors cursor-pointer ${
@@ -1641,7 +1835,9 @@ export default function AdminPage() {
                           <span className="text-[10px] text-neutral-400 font-light block">Workshops y capacitaciones</span>
                         </div>
                       </button>
+                      )}
 
+                      {canAccessTab('testimonios') && (
                       <button
                         onClick={() => { setActiveTab('testimonios'); setOpenDropdown(null); }}
                         className={`w-full p-2.5 rounded-xl text-left flex items-center gap-3 transition-colors cursor-pointer ${
@@ -1654,7 +1850,9 @@ export default function AdminPage() {
                           <span className="text-[10px] text-neutral-400 font-light block">Reseñas de clientes</span>
                         </div>
                       </button>
+                      )}
 
+                      {canAccessTab('clientes') && (
                       <button
                         onClick={() => { setActiveTab('clientes'); setOpenDropdown(null); }}
                         className={`w-full p-2.5 rounded-xl text-left flex items-center gap-3 transition-colors cursor-pointer ${
@@ -1667,11 +1865,14 @@ export default function AdminPage() {
                           <span className="text-[10px] text-neutral-400 font-light block">Título "Empresas..." y logos</span>
                         </div>
                       </button>
+                      )}
                     </div>
                   )}
                 </div>
+                )}
 
                 {/* 3. DESPLEGABLE: CONVERSIÓN & SISTEMA */}
+                {(['landings', 'popups', 'users'].some(canAccessTab)) && (
                 <div className="relative">
                   <button
                     onClick={() => setOpenDropdown(openDropdown === 'sistema' ? null : 'sistema')}
@@ -1688,6 +1889,7 @@ export default function AdminPage() {
 
                   {openDropdown === 'sistema' && (
                     <div className="absolute top-full right-0 md:left-0 mt-2 w-64 bg-white border border-neutral-200 rounded-2xl p-2 shadow-2xl z-50 space-y-1">
+                      {canAccessTab('landings') && (
                       <button
                         onClick={() => { setActiveTab('landings'); setOpenDropdown(null); }}
                         className={`w-full p-2.5 rounded-xl text-left flex items-center gap-3 transition-colors cursor-pointer ${
@@ -1700,7 +1902,9 @@ export default function AdminPage() {
                           <span className="text-[10px] text-neutral-400 font-light block">Páginas de aterrizaje dinámicas</span>
                         </div>
                       </button>
+                      )}
 
+                      {canAccessTab('popups') && (
                       <button
                         onClick={() => { setActiveTab('popups'); setOpenDropdown(null); }}
                         className={`w-full p-2.5 rounded-xl text-left flex items-center gap-3 transition-colors cursor-pointer ${
@@ -1713,7 +1917,9 @@ export default function AdminPage() {
                           <span className="text-[10px] text-neutral-400 font-light block">Ofertas y avisos flotantes</span>
                         </div>
                       </button>
+                      )}
 
+                      {canAccessTab('navbar_lottie') && (
                       <button
                         onClick={() => { setActiveTab('navbar_lottie'); setOpenDropdown(null); }}
                         className={`w-full p-2.5 rounded-xl text-left flex items-center gap-3 transition-colors cursor-pointer ${
@@ -1726,7 +1932,9 @@ export default function AdminPage() {
                           <span className="text-[10px] text-neutral-400 font-light block">LottieFiles programables por días</span>
                         </div>
                       </button>
+                      )}
 
+                      {canAccessTab('users') && (
                       <button
                         onClick={() => { setActiveTab('users'); setOpenDropdown(null); }}
                         className={`w-full p-2.5 rounded-xl text-left flex items-center gap-3 transition-colors cursor-pointer ${
@@ -1739,14 +1947,22 @@ export default function AdminPage() {
                           <span className="text-[10px] text-neutral-400 font-light block">Roles y permisos del equipo</span>
                         </div>
                       </button>
+                      )}
                     </div>
                   )}
                 </div>
+                )}
 
               </div>
 
               {/* Acciones Rápidas en Desktop */}
               <div className="hidden md:flex items-center gap-2.5 shrink-0">
+                {currentUser && (
+                  <div className="px-3 py-1.5 rounded-xl bg-trebol/10 border border-trebol/20 text-carbon font-mono text-[11px] flex items-center gap-1.5">
+                    <ShieldCheck size={13} className="text-trebol" />
+                    <span className="font-bold">{currentUser.name || currentUser.username}</span>
+                  </div>
+                )}
                 <Link
                   href="/"
                   target="_blank"
@@ -1771,6 +1987,18 @@ export default function AdminPage() {
 
           <div className="flex-1 flex flex-col md:flex-row">
 
+            {!canAccessTab(activeTab) ? (
+              <div className="flex-1 flex items-center justify-center p-10">
+                <div className="max-w-md w-full bg-white border border-neutral-200 rounded-3xl p-8 text-center space-y-3 shadow-sm">
+                  <ShieldCheck size={32} className="text-rose-500 mx-auto" />
+                  <h3 className="text-lg font-black text-carbon">Acceso restringido</h3>
+                  <p className="text-xs text-carbon/70">
+                    Tu rol actual no tiene permisos para acceder a este módulo.
+                  </p>
+                </div>
+              </div>
+            ) : (
+            <>
             {/* MÓDULO 1: POPUPS */}
             {activeTab === 'popups' && (
               <div className="flex-1 flex flex-col md:flex-row">
@@ -5050,6 +5278,15 @@ export default function AdminPage() {
                       </button>
 
                       <button
+                        onClick={handleTestEmailNotification}
+                        className="px-4 py-2 rounded-xl bg-white border border-neutral-200 hover:border-trebol text-carbon hover:text-trebol text-xs font-mono font-bold inline-flex items-center gap-2 transition-all shadow-sm cursor-pointer"
+                        title="Enviar un correo de prueba para verificar alertas CRM"
+                      >
+                        <Mail size={14} />
+                        <span>Probar Correo</span>
+                      </button>
+
+                      <button
                         onClick={reloadCitas}
                         className="px-4 py-2 rounded-xl bg-white border border-neutral-200 hover:border-trebol text-carbon hover:text-trebol text-xs font-mono font-bold inline-flex items-center gap-2 transition-all shadow-sm cursor-pointer"
                       >
@@ -6223,6 +6460,8 @@ export default function AdminPage() {
             {/* MÓDULO: ANIMACIONES LOTTIEFILES DEL NAVBAR */}
             {activeTab === 'navbar_lottie' && (
               <AdminNavbarLottieManager />
+            )}
+            </>
             )}
           </div>
         </div>
