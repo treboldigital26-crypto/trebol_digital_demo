@@ -196,10 +196,12 @@ export default function PopupSystem() {
   if (!activePopup || !activePopup.isEnabled) return null;
 
   const pos = activePopup.position || 'center';
-  const isLeftSplit = activePopup.showImage && activePopup.imagePosition === 'left-split';
-  const isRightSplit = activePopup.showImage && activePopup.imagePosition === 'right-split';
-  const isFullBackground = activePopup.showImage && (activePopup.imagePosition === 'full-bg' || activePopup.imagePosition === 'full-background');
-  const isTopBanner = activePopup.showImage && activePopup.imagePosition === 'top-banner';
+  const shouldShowImage = activePopup.showImage !== false && Boolean(activePopup.imageUrl?.trim());
+  const imgPos = activePopup.imagePosition || 'right-split';
+  const isLeftSplit = shouldShowImage && imgPos === 'left-split';
+  const isRightSplit = shouldShowImage && imgPos === 'right-split';
+  const isFullBackground = shouldShowImage && (imgPos === 'full-bg' || imgPos === 'full-background');
+  const isTopBanner = shouldShowImage && imgPos === 'top-banner';
   const currentBgColor = activePopup.bgColor || '#FFFFFF';
 
   // 1. RENDERIZADO SI ES MODAL CENTRO
@@ -227,12 +229,14 @@ export default function PopupSystem() {
             {/* CASO: FULL BACKGROUND */}
             {isFullBackground && activePopup.imageUrl && (
               <>
-                <div
-                  className="absolute inset-0 bg-cover bg-center z-0 scale-105"
-                  style={{ backgroundImage: `url(${activePopup.imageUrl})` }}
+                <img
+                  src={activePopup.imageUrl.trim()}
+                  alt="Fondo Popup"
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-0 w-full h-full object-cover z-0 scale-105 pointer-events-none"
                 />
                 <div
-                  className="absolute inset-0 z-0 backdrop-blur-[2px]"
+                  className="absolute inset-0 z-0 backdrop-blur-[2px] pointer-events-none"
                   style={{
                     background: activePopup.useImageGradientOverlay !== false
                       ? 'linear-gradient(to right, rgba(15, 23, 42, 0.92) 0%, rgba(15, 23, 42, 0.65) 50%, rgba(15, 23, 42, 0.15) 100%)'
@@ -246,8 +250,9 @@ export default function PopupSystem() {
             {isLeftSplit && activePopup.imageUrl && (
               <div className="hidden md:block md:w-1/2 relative min-h-full overflow-hidden bg-neutral-100">
                 <img
-                  src={activePopup.imageUrl}
+                  src={activePopup.imageUrl.trim()}
                   alt="Modal Visual"
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-cover absolute inset-0"
                 />
                 {activePopup.useImageGradientOverlay && (
@@ -268,8 +273,9 @@ export default function PopupSystem() {
               {isTopBanner && activePopup.imageUrl && (
                 <div className="w-full h-36 md:h-44 rounded-2xl overflow-hidden mb-2 shadow-sm border border-neutral-100 relative">
                   <img
-                    src={activePopup.imageUrl}
+                    src={activePopup.imageUrl.trim()}
                     alt="Banner Visual"
+                    referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"
                   />
                   {activePopup.useImageGradientOverlay && (
@@ -361,8 +367,9 @@ export default function PopupSystem() {
             {isRightSplit && activePopup.imageUrl && (
               <div className="hidden md:block md:w-1/2 relative min-h-full overflow-hidden bg-neutral-100">
                 <img
-                  src={activePopup.imageUrl}
+                  src={activePopup.imageUrl.trim()}
                   alt="Modal Visual"
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-cover absolute inset-0"
                 />
                 {activePopup.useImageGradientOverlay && (
@@ -392,9 +399,40 @@ export default function PopupSystem() {
         initial={{ y: 80, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 80, opacity: 0 }}
-        style={{ backgroundColor: currentBgColor, borderColor: activePopup.borderColor || '#5C9E43' }}
-        className={`fixed z-[99990] p-6 rounded-3xl border-2 shadow-2xl font-sans ${posClass}`}
+        style={{ backgroundColor: isFullBackground ? 'transparent' : currentBgColor, borderColor: activePopup.borderColor || '#5C9E43' }}
+        className={`fixed z-[99990] p-6 rounded-3xl border-2 shadow-2xl font-sans overflow-hidden ${posClass}`}
       >
+        {isFullBackground && activePopup.imageUrl && (
+          <>
+            <img
+              src={activePopup.imageUrl.trim()}
+              alt="Fondo Popup"
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover z-0 pointer-events-none"
+            />
+            <div
+              className="absolute inset-0 z-0 pointer-events-none"
+              style={{
+                background: activePopup.useImageGradientOverlay !== false
+                  ? 'linear-gradient(to right, rgba(15, 23, 42, 0.9) 0%, rgba(15, 23, 42, 0.6) 100%)'
+                  : 'rgba(15, 23, 42, 0.5)'
+              }}
+            />
+          </>
+        )}
+
+        <div className="relative z-10">
+        {shouldShowImage && !isFullBackground && (
+          <div className="w-full h-28 rounded-2xl overflow-hidden mb-3 border border-black/5">
+            <img
+              src={activePopup.imageUrl.trim()}
+              alt="Imagen Popup"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
+          </div>
+        )}
+
         <div className="flex items-center justify-between gap-3 mb-2">
           {activePopup.badgeText && (
             <span
@@ -404,15 +442,15 @@ export default function PopupSystem() {
               {activePopup.badgeText}
             </span>
           )}
-          <button onClick={handleClose} className="text-neutral-400 hover:text-carbon cursor-pointer">
+          <button onClick={handleClose} className={`${isFullBackground ? 'text-white/80 hover:text-white' : 'text-neutral-400 hover:text-carbon'} cursor-pointer`}>
             <X size={16} />
           </button>
         </div>
 
-        <h4 className="font-extrabold text-base text-carbon mb-1" style={{ color: activePopup.textColor || '#1A1C1A' }}>
+        <h4 className="font-extrabold text-base text-carbon mb-1" style={{ color: isFullBackground ? '#FFFFFF' : (activePopup.textColor || '#1A1C1A') }}>
           {activePopup.title}
         </h4>
-        <p className="text-xs text-neutral-600 font-light mb-4" style={{ color: activePopup.subtitleColor || '#4A5568' }}>
+        <p className="text-xs text-neutral-600 font-light mb-4" style={{ color: isFullBackground ? '#E2E8F0' : (activePopup.subtitleColor || '#4A5568') }}>
           {activePopup.subtitle}
         </p>
 
@@ -429,6 +467,7 @@ export default function PopupSystem() {
             <span>{activePopup.ctaText}</span>
           </a>
         )}
+        </div>
       </motion.div>
     </AnimatePresence>
   );

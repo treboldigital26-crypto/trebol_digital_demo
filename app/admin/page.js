@@ -1032,6 +1032,11 @@ export default function AdminPage() {
       whatsappNumber: '525564929081',
       whatsappMessage: 'Hola, me interesa información.',
       imageUrl: '',
+      showImage: true,
+      imagePosition: 'right-split',
+      useImageGradientOverlay: true,
+      displayTrigger: 'delay',
+      scrollThreshold: 40,
       targetAudience: 'all',
       targetDevices: 'all',
       targetPages: 'all',
@@ -2408,7 +2413,7 @@ export default function AdminPage() {
 
                             <button
                               type="button"
-                              onClick={() => updateCurrentPopup({ showImage: !currentPopup.showImage })}
+                              onClick={() => updateCurrentPopup({ showImage: currentPopup.showImage === false ? true : false })}
                               className={`text-[10px] font-mono font-bold px-3 py-1 rounded-xl cursor-pointer ${currentPopup.showImage !== false ? 'bg-trebol/20 text-trebol border border-trebol/30' : 'bg-neutral-100 text-neutral-500 border border-neutral-200'}`}
                             >
                               {currentPopup.showImage !== false ? '● IMAGEN VISIBLE' : '○ SIN IMAGEN'}
