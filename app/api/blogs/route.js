@@ -10,7 +10,7 @@ export async function GET() {
     const blogs = await getBlogsFromDB();
     return NextResponse.json(blogs);
   } catch (e) {
-    return NextResponse.json({ error: String(e) }, { status: 500 });
+    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
   }
 }
 
@@ -23,11 +23,6 @@ export async function POST(req) {
     if (!Array.isArray(body)) {
       return NextResponse.json({ ok: false, error: 'Payload debe ser un array' }, { status: 400 });
     }
-    const saved = await saveBlogsToDB(body);
-    if (!saved) {
-      return NextResponse.json({ ok: false, error: 'No se pudo guardar en la base de datos' }, { status: 500 });
-    }
-<<<<<<< HEAD
     const result = await saveBlogsToDB(body);
     if (!result?.ok) {
       return NextResponse.json(
@@ -48,9 +43,6 @@ export async function POST(req) {
       source: result.source,
       warning: result.warning
     });
-=======
-    return NextResponse.json({ ok: true, count: body.length });
->>>>>>> 863135e (fix: seguridad RBAC, persistencia admin y limpieza de citas)
   } catch (e) {
     return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
   }
