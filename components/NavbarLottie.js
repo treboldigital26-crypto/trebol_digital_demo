@@ -340,7 +340,7 @@ export const LottiePlayer = memo(function LottiePlayer({
   );
 });
 
-async function loadLottieAnimationData(lottieUrl, lottieJson) {
+export async function loadLottieAnimationData(lottieUrl, lottieJson) {
   const trimmedJson = typeof lottieJson === 'string' ? lottieJson.trim() : '';
   if (trimmedJson) {
     const parsed = JSON.parse(trimmedJson);

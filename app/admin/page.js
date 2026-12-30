@@ -12,7 +12,7 @@ import {
   HelpCircle, MessageCircle, ChevronDown, ChevronUp, ShieldCheck, BookOpen,
   AlignLeft, Quote, List, Save, Tag, Calendar, User2, Link2, Bold, Italic, Mail, Download, GraduationCap
 } from 'lucide-react';
-import { COLOR_PRESETS, DEFAULT_POPUPS_LIST } from '../../components/PopupSystem';
+import { COLOR_PRESETS, DEFAULT_POPUPS_LIST, PopupLottieBackground } from '../../components/PopupSystem';
 import DynamicLandingRenderer from '../../components/DynamicLandingRenderer';
 import AdminNavbarLottieManager from '../../components/AdminNavbarLottieManager';
 const DEFAULT_BLOGS_LIST = [];
@@ -1034,7 +1034,16 @@ export default function AdminPage() {
       imageUrl: '',
       showImage: true,
       imagePosition: 'right-split',
-      useImageGradientOverlay: true,
+      useImageGradientOverlay: false,
+      imageOverlayStyle: 'gradient',
+      imageOverlayColor: '#0F172A',
+      imageOverlayOpacity: 55,
+      imageBlur: 0,
+      lottieBgEnabled: false,
+      lottieBgUrl: '',
+      lottieBgOpacity: 100,
+      lottieBgSpeed: 1,
+      lottieBgLoop: true,
       displayTrigger: 'delay',
       scrollThreshold: 40,
       targetAudience: 'all',
@@ -2491,23 +2500,211 @@ export default function AdminPage() {
                                 </div>
                               </div>
 
-                              <div className="flex items-center justify-between pt-2 border-t border-neutral-100">
-                                <div>
-                                  <label className="font-bold text-carbon/80 block font-mono">Degradado de Imagen:</label>
-                                  <span className="text-[10px] text-neutral-400 font-light block">Degradado lateral sobre bordes</span>
+                              {/* EFECTOS OPCIONALES Y CONFIGURABLES DE IMAGEN */}
+                              <div className="pt-3 border-t border-neutral-100 space-y-3">
+                                <div className="flex items-center justify-between">
+                                  <div>
+                                    <label className="font-bold text-carbon/80 block font-mono">Degradado / Capa sobre Imagen:</label>
+                                    <span className="text-[10px] text-neutral-400 font-light block">Opcional. Desactívalo para ver la imagen sin oscurecer</span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => updateCurrentPopup({ useImageGradientOverlay: currentPopup.useImageGradientOverlay === true ? false : true })}
+                                    className={`text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl cursor-pointer transition-all ${
+                                      currentPopup.useImageGradientOverlay === true ? 'bg-trebol text-white shadow-sm' : 'bg-neutral-100 text-neutral-500 border border-neutral-200'
+                                    }`}
+                                  >
+                                    {currentPopup.useImageGradientOverlay === true ? '● ACTIVO' : '○ INACTIVO'}
+                                  </button>
                                 </div>
-                                <button
-                                  type="button"
-                                  onClick={() => updateCurrentPopup({ useImageGradientOverlay: currentPopup.useImageGradientOverlay === false ? true : false })}
-                                  className={`text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl cursor-pointer transition-all ${
-                                    currentPopup.useImageGradientOverlay !== false ? 'bg-trebol text-white shadow-sm' : 'bg-neutral-100 text-neutral-500 border border-neutral-200'
-                                  }`}
-                                >
-                                  {currentPopup.useImageGradientOverlay !== false ? '● ACTIVO' : '○ INACTIVO'}
-                                </button>
+
+                                {currentPopup.useImageGradientOverlay === true && (
+                                  <div className="p-3 rounded-xl bg-hueso border border-neutral-200/80 space-y-3">
+                                    <div>
+                                      <label className="font-bold text-carbon/70 block mb-1 font-mono text-[10px]">Estilo de Capa:</label>
+                                      <div className="grid grid-cols-3 gap-1.5 font-mono text-[10px]">
+                                        {[
+                                          { id: 'gradient', label: 'Lateral' },
+                                          { id: 'bottom', label: 'Inferior' },
+                                          { id: 'solid', label: 'Uniforme' }
+                                        ].map((st) => (
+                                          <button
+                                            key={st.id}
+                                            type="button"
+                                            onClick={() => updateCurrentPopup({ imageOverlayStyle: st.id })}
+                                            className={`py-1.5 px-2 rounded-lg border font-bold cursor-pointer transition-all ${
+                                              (currentPopup.imageOverlayStyle || 'gradient') === st.id
+                                                ? 'bg-trebol text-white border-trebol'
+                                                : 'bg-white text-carbon border-neutral-200'
+                                            }`}
+                                          >
+                                            {st.label}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-3 items-center">
+                                      <div>
+                                        <label className="font-bold text-carbon/70 block mb-1 font-mono text-[10px]">Color de Capa:</label>
+                                        <div className="flex items-center gap-1.5">
+                                          <input
+                                            type="color"
+                                            value={currentPopup.imageOverlayColor || '#0F172A'}
+                                            onChange={(e) => updateCurrentPopup({ imageOverlayColor: e.target.value })}
+                                            className="w-8 h-8 rounded-lg border border-neutral-300 cursor-pointer bg-white p-0.5"
+                                          />
+                                          <button
+                                            type="button"
+                                            onClick={() => updateCurrentPopup({ imageOverlayColor: '#0F172A' })}
+                                            className="px-2 py-1 rounded-lg bg-slate-900 text-white font-mono text-[9px] font-bold cursor-pointer"
+                                          >Oscuro</button>
+                                          <button
+                                            type="button"
+                                            onClick={() => updateCurrentPopup({ imageOverlayColor: '#FFFFFF' })}
+                                            className="px-2 py-1 rounded-lg bg-white text-carbon border border-neutral-300 font-mono text-[9px] font-bold cursor-pointer"
+                                          >Claro</button>
+                                        </div>
+                                      </div>
+
+                                      <div>
+                                        <label className="font-bold text-carbon/70 block mb-1 font-mono text-[10px]">
+                                          Opacidad: {currentPopup.imageOverlayOpacity ?? 55}%
+                                        </label>
+                                        <input
+                                          type="range"
+                                          min="0"
+                                          max="95"
+                                          step="5"
+                                          value={currentPopup.imageOverlayOpacity ?? 55}
+                                          onChange={(e) => updateCurrentPopup({ imageOverlayOpacity: parseInt(e.target.value, 10) })}
+                                          className="w-full accent-trebol cursor-pointer"
+                                        />
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
+
+                                <div>
+                                  <div className="flex items-center justify-between mb-1">
+                                    <label className="font-bold text-carbon/80 font-mono">Desenfoque (Blur):</label>
+                                    <span className="text-[10px] font-mono font-bold text-trebol">{currentPopup.imageBlur || 0}px</span>
+                                  </div>
+                                  <input
+                                    type="range"
+                                    min="0"
+                                    max="12"
+                                    step="1"
+                                    value={currentPopup.imageBlur || 0}
+                                    onChange={(e) => updateCurrentPopup({ imageBlur: parseInt(e.target.value, 10) })}
+                                    className="w-full accent-trebol cursor-pointer"
+                                  />
+                                </div>
                               </div>
                             </div>
                           )}
+
+                          {/* FONDO ANIMADO LOTTIEFILES (OPCIONAL) */}
+                          <div className="pt-4 border-t border-neutral-200 space-y-3">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2 text-trebol">
+                                <Sparkles size={16} />
+                                <div>
+                                  <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-carbon">
+                                    Fondo LottieFiles (Opcional)
+                                  </h4>
+                                  <span className="text-[10px] text-neutral-400 font-light block">Animación .lottie o .json de fondo</span>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => updateCurrentPopup({ lottieBgEnabled: !currentPopup.lottieBgEnabled })}
+                                className={`text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl cursor-pointer transition-all ${
+                                  currentPopup.lottieBgEnabled ? 'bg-trebol text-white shadow-sm' : 'bg-neutral-100 text-neutral-500 border border-neutral-200'
+                                }`}
+                              >
+                                {currentPopup.lottieBgEnabled ? '● ACTIVO' : '○ INACTIVO'}
+                              </button>
+                            </div>
+
+                            {currentPopup.lottieBgEnabled && (
+                              <div className="space-y-3 p-3 rounded-xl bg-hueso border border-neutral-200/80">
+                                <div>
+                                  <label className="font-bold text-carbon/80 block mb-1 font-mono text-[10px]">
+                                    URL de LottieFiles (.lottie o .json):
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={currentPopup.lottieBgUrl || ''}
+                                    onChange={(e) => updateCurrentPopup({ lottieBgUrl: e.target.value })}
+                                    placeholder="https://lottie.host/.../animacion.lottie"
+                                    className="w-full bg-white border border-neutral-200 text-carbon rounded-xl p-2.5 font-mono text-xs focus:border-trebol focus:outline-none"
+                                  />
+                                </div>
+
+                                {currentPopup.lottieBgUrl && (
+                                  <div
+                                    className="rounded-xl overflow-hidden border border-neutral-200 relative h-32 shadow-sm"
+                                    style={{ backgroundColor: currentPopup.bgColor || '#FFFFFF' }}
+                                  >
+                                    <PopupLottieBackground
+                                      url={currentPopup.lottieBgUrl}
+                                      opacity={(currentPopup.lottieBgOpacity ?? 100) / 100}
+                                      speed={currentPopup.lottieBgSpeed || 1}
+                                      loop={currentPopup.lottieBgLoop !== false}
+                                    />
+                                    <span className="absolute bottom-2 right-2 z-10 text-[9px] font-mono font-black bg-black/60 text-white px-2 py-0.5 rounded-full uppercase">
+                                      LOTTIE BG
+                                    </span>
+                                  </div>
+                                )}
+
+                                <div className="grid grid-cols-2 gap-3">
+                                  <div>
+                                    <label className="font-bold text-carbon/70 block mb-1 font-mono text-[10px]">
+                                      Opacidad: {currentPopup.lottieBgOpacity ?? 100}%
+                                    </label>
+                                    <input
+                                      type="range"
+                                      min="10"
+                                      max="100"
+                                      step="5"
+                                      value={currentPopup.lottieBgOpacity ?? 100}
+                                      onChange={(e) => updateCurrentPopup({ lottieBgOpacity: parseInt(e.target.value, 10) })}
+                                      className="w-full accent-trebol cursor-pointer"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="font-bold text-carbon/70 block mb-1 font-mono text-[10px]">
+                                      Velocidad: {currentPopup.lottieBgSpeed || 1}x
+                                    </label>
+                                    <input
+                                      type="range"
+                                      min="0.2"
+                                      max="2.5"
+                                      step="0.1"
+                                      value={currentPopup.lottieBgSpeed || 1}
+                                      onChange={(e) => updateCurrentPopup({ lottieBgSpeed: parseFloat(e.target.value) })}
+                                      className="w-full accent-trebol cursor-pointer"
+                                    />
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center justify-between pt-1">
+                                  <span className="font-bold text-carbon/70 font-mono text-[10px]">Repetir en bucle (Loop):</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => updateCurrentPopup({ lottieBgLoop: currentPopup.lottieBgLoop === false ? true : false })}
+                                    className={`text-[10px] font-mono font-bold px-2.5 py-1 rounded-lg cursor-pointer ${
+                                      currentPopup.lottieBgLoop !== false ? 'bg-trebol/20 text-trebol border border-trebol/30' : 'bg-white text-neutral-500 border border-neutral-200'
+                                    }`}
+                                  >
+                                    {currentPopup.lottieBgLoop !== false ? '● LOOP' : '○ 1 VEZ'}
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
 

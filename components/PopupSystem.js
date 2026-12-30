@@ -2,9 +2,81 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import lottie from 'lottie-web';
 import {
   X, Zap, MessageSquare, ArrowRight, CheckCircle2, Clock
 } from 'lucide-react';
+import { loadLottieAnimationData } from './NavbarLottie';
+
+function hexToRgba(hex, alpha = 0.5) {
+  const clean = String(hex || '#0F172A').replace('#', '').trim();
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  if (full.length !== 6) return `rgba(15, 23, 42, ${alpha})`;
+  const r = parseInt(full.slice(0, 2), 16) || 0;
+  const g = parseInt(full.slice(2, 4), 16) || 0;
+  const b = parseInt(full.slice(4, 6), 16) || 0;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export function PopupLottieBackground({ url = '', opacity = 1, speed = 1, loop = true, className = '' }) {
+  const containerRef = useRef(null);
+  const animRef = useRef(null);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || !url?.trim()) return;
+    let cancelled = false;
+
+    loadLottieAnimationData(url, '')
+      .then((data) => {
+        if (cancelled || !data || !containerRef.current) return;
+        if (animRef.current) {
+          animRef.current.destroy();
+          animRef.current = null;
+        }
+        const anim = lottie.loadAnimation({
+          container: containerRef.current,
+          renderer: 'svg',
+          loop: loop !== false,
+          autoplay: true,
+          animationData: JSON.parse(JSON.stringify(data)),
+          rendererSettings: {
+            preserveAspectRatio: 'xMidYMid slice',
+            progressiveLoad: true
+          }
+        });
+        anim.setSpeed(Number(speed) || 1);
+        animRef.current = anim;
+      })
+      .catch((err) => {
+        console.warn('[Popup Lottie Error]:', err.message);
+      });
+
+    return () => {
+      cancelled = true;
+      if (animRef.current) {
+        animRef.current.destroy();
+        animRef.current = null;
+      }
+    };
+  }, [url, loop]);
+
+  useEffect(() => {
+    if (animRef.current) {
+      animRef.current.setSpeed(Number(speed) || 1);
+    }
+  }, [speed]);
+
+  if (!url?.trim()) return null;
+
+  return (
+    <div
+      ref={containerRef}
+      style={{ opacity: Math.min(1, Math.max(0.05, Number(opacity) || 1)) }}
+      className={`absolute inset-0 w-full h-full pointer-events-none overflow-hidden ${className}`}
+    />
+  );
+}
 
 export const COLOR_PRESETS = [
   {
@@ -204,6 +276,39 @@ export default function PopupSystem() {
   const isTopBanner = shouldShowImage && imgPos === 'top-banner';
   const currentBgColor = activePopup.bgColor || '#FFFFFF';
 
+  // Efectos de imagen configurables y opcionales
+  const useOverlay = activePopup.useImageGradientOverlay === true;
+  const overlayColor = activePopup.imageOverlayColor || '#0F172A';
+  const overlayOpacity = Math.min(1, Math.max(0, (Number(activePopup.imageOverlayOpacity ?? 55) || 0) / 100));
+  const overlayStyle = activePopup.imageOverlayStyle || 'gradient';
+  const imageBlurPx = Math.max(0, Math.min(20, Number(activePopup.imageBlur || 0)));
+
+  const buildFullBgOverlayStyle = () => {
+    if (!useOverlay || overlayOpacity <= 0) return null;
+    if (overlayStyle === 'solid') {
+      return { background: hexToRgba(overlayColor, overlayOpacity) };
+    }
+    if (overlayStyle === 'bottom') {
+      return {
+        background: `linear-gradient(to top, ${hexToRgba(overlayColor, overlayOpacity)} 0%, ${hexToRgba(overlayColor, overlayOpacity * 0.45)} 55%, ${hexToRgba(overlayColor, 0)} 100%)`
+      };
+    }
+    return {
+      background: `linear-gradient(to right, ${hexToRgba(overlayColor, overlayOpacity)} 0%, ${hexToRgba(overlayColor, overlayOpacity * 0.6)} 55%, ${hexToRgba(overlayColor, overlayOpacity * 0.12)} 100%)`
+    };
+  };
+  const fullBgOverlayCss = buildFullBgOverlayStyle();
+
+  // Fondo LottieFiles opcional
+  const hasLottieBg = activePopup.lottieBgEnabled === true && Boolean(activePopup.lottieBgUrl?.trim());
+  const lottieBgOpacity = Math.min(1, Math.max(0.05, (Number(activePopup.lottieBgOpacity ?? 100) || 100) / 100));
+  const lottieBgSpeed = Number(activePopup.lottieBgSpeed || 1);
+  const lottieBgLoop = activePopup.lottieBgLoop !== false;
+
+  // Respetar siempre los colores configurados por el usuario
+  const resolvedTextColor = activePopup.textColor || '#1A1C1A';
+  const resolvedSubtitleColor = activePopup.subtitleColor || '#4A5568';
+
   // 1. RENDERIZADO SI ES MODAL CENTRO
   if (pos === 'center') {
     return (
@@ -233,17 +338,27 @@ export default function PopupSystem() {
                   src={activePopup.imageUrl.trim()}
                   alt="Fondo Popup"
                   referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover z-0 scale-105 pointer-events-none"
+                  style={imageBlurPx > 0 ? { filter: `blur(${imageBlurPx}px)` } : undefined}
+                  className={`absolute inset-0 w-full h-full object-cover z-0 pointer-events-none ${imageBlurPx > 0 ? 'scale-105' : ''}`}
                 />
-                <div
-                  className="absolute inset-0 z-0 backdrop-blur-[2px] pointer-events-none"
-                  style={{
-                    background: activePopup.useImageGradientOverlay !== false
-                      ? 'linear-gradient(to right, rgba(15, 23, 42, 0.92) 0%, rgba(15, 23, 42, 0.65) 50%, rgba(15, 23, 42, 0.15) 100%)'
-                      : 'rgba(15, 23, 42, 0.5)'
-                  }}
-                />
+                {fullBgOverlayCss && (
+                  <div
+                    className="absolute inset-0 z-0 pointer-events-none"
+                    style={fullBgOverlayCss}
+                  />
+                )}
               </>
+            )}
+
+            {/* FONDO ANIMADO LOTTIEFILES (OPCIONAL) */}
+            {hasLottieBg && (
+              <PopupLottieBackground
+                url={activePopup.lottieBgUrl}
+                opacity={lottieBgOpacity}
+                speed={lottieBgSpeed}
+                loop={lottieBgLoop}
+                className="z-[1]"
+              />
             )}
 
             {/* CASO: IZQUIERDA SPLIT */}
@@ -253,12 +368,13 @@ export default function PopupSystem() {
                   src={activePopup.imageUrl.trim()}
                   alt="Modal Visual"
                   referrerPolicy="no-referrer"
+                  style={imageBlurPx > 0 ? { filter: `blur(${imageBlurPx}px)` } : undefined}
                   className="w-full h-full object-cover absolute inset-0"
                 />
-                {activePopup.useImageGradientOverlay && (
+                {useOverlay && (
                   <div
                     className="absolute inset-y-0 right-0 w-24 hidden md:block pointer-events-none"
-                    style={{ background: `linear-gradient(to left, ${currentBgColor}, transparent)` }}
+                    style={{ background: `linear-gradient(to left, ${hexToRgba(overlayColor, overlayOpacity)}, transparent)` }}
                   />
                 )}
               </div>
@@ -276,12 +392,13 @@ export default function PopupSystem() {
                     src={activePopup.imageUrl.trim()}
                     alt="Banner Visual"
                     referrerPolicy="no-referrer"
+                    style={imageBlurPx > 0 ? { filter: `blur(${imageBlurPx}px)` } : undefined}
                     className="w-full h-full object-cover"
                   />
-                  {activePopup.useImageGradientOverlay && (
+                  {useOverlay && (
                     <div
                       className="absolute inset-x-0 bottom-0 h-16 pointer-events-none"
-                      style={{ background: `linear-gradient(to top, ${currentBgColor}, transparent)` }}
+                      style={{ background: `linear-gradient(to top, ${hexToRgba(overlayColor, overlayOpacity)}, transparent)` }}
                     />
                   )}
                 </div>
@@ -303,7 +420,7 @@ export default function PopupSystem() {
 
                 {activePopup.showCountdown && (
                   <span
-                    style={{ color: isFullBackground ? '#FFFFFF' : (activePopup.bulletIconColor || '#5C9E43') }}
+                    style={{ color: activePopup.bulletIconColor || '#5C9E43' }}
                     className="text-[11px] font-mono font-bold flex items-center gap-1 bg-black/10 px-3 py-1 rounded-full"
                   >
                     <Clock size={12} /> Expira en {formatTime(countdown)}
@@ -313,13 +430,13 @@ export default function PopupSystem() {
 
               <div className="space-y-2">
                 <h3
-                  style={{ color: isFullBackground ? '#FFFFFF' : (activePopup.textColor || '#1A1C1A') }}
+                  style={{ color: resolvedTextColor }}
                   className="text-2xl md:text-3xl font-black leading-tight tracking-tight"
                 >
                   {activePopup.title}
                 </h3>
                 <p
-                  style={{ color: isFullBackground ? '#E2E8F0' : (activePopup.subtitleColor || '#4A5568') }}
+                  style={{ color: resolvedSubtitleColor }}
                   className="text-sm font-normal leading-relaxed"
                 >
                   {activePopup.subtitle}
@@ -327,15 +444,15 @@ export default function PopupSystem() {
               </div>
 
               {activePopup.showBullets && (
-                <div className={`p-4 rounded-2xl border space-y-2 ${isFullBackground ? 'bg-black/40 border-white/20' : 'bg-black/5 border-black/10'}`}>
+                <div className="p-4 rounded-2xl border space-y-2 bg-black/5 border-black/10">
                   {activePopup.bullet1 && (
-                    <div className="flex items-center gap-2 text-xs font-medium" style={{ color: isFullBackground ? '#FFFFFF' : (activePopup.textColor || '#1A1C1A') }}>
+                    <div className="flex items-center gap-2 text-xs font-medium" style={{ color: resolvedTextColor }}>
                       <CheckCircle2 size={15} style={{ color: activePopup.bulletIconColor || '#5C9E43' }} className="shrink-0" />
                       <span>{activePopup.bullet1}</span>
                     </div>
                   )}
                   {activePopup.bullet2 && (
-                    <div className="flex items-center gap-2 text-xs font-medium" style={{ color: isFullBackground ? '#FFFFFF' : (activePopup.textColor || '#1A1C1A') }}>
+                    <div className="flex items-center gap-2 text-xs font-medium" style={{ color: resolvedTextColor }}>
                       <CheckCircle2 size={15} style={{ color: activePopup.bulletIconColor || '#5C9E43' }} className="shrink-0" />
                       <span>{activePopup.bullet2}</span>
                     </div>
@@ -370,12 +487,13 @@ export default function PopupSystem() {
                   src={activePopup.imageUrl.trim()}
                   alt="Modal Visual"
                   referrerPolicy="no-referrer"
+                  style={imageBlurPx > 0 ? { filter: `blur(${imageBlurPx}px)` } : undefined}
                   className="w-full h-full object-cover absolute inset-0"
                 />
-                {activePopup.useImageGradientOverlay && (
+                {useOverlay && (
                   <div
                     className="absolute inset-y-0 left-0 w-24 hidden md:block pointer-events-none"
-                    style={{ background: `linear-gradient(to right, ${currentBgColor}, transparent)` }}
+                    style={{ background: `linear-gradient(to right, ${hexToRgba(overlayColor, overlayOpacity)}, transparent)` }}
                   />
                 )}
               </div>
@@ -408,17 +526,26 @@ export default function PopupSystem() {
               src={activePopup.imageUrl.trim()}
               alt="Fondo Popup"
               referrerPolicy="no-referrer"
+              style={imageBlurPx > 0 ? { filter: `blur(${imageBlurPx}px)` } : undefined}
               className="absolute inset-0 w-full h-full object-cover z-0 pointer-events-none"
             />
-            <div
-              className="absolute inset-0 z-0 pointer-events-none"
-              style={{
-                background: activePopup.useImageGradientOverlay !== false
-                  ? 'linear-gradient(to right, rgba(15, 23, 42, 0.9) 0%, rgba(15, 23, 42, 0.6) 100%)'
-                  : 'rgba(15, 23, 42, 0.5)'
-              }}
-            />
+            {fullBgOverlayCss && (
+              <div
+                className="absolute inset-0 z-0 pointer-events-none"
+                style={fullBgOverlayCss}
+              />
+            )}
           </>
+        )}
+
+        {hasLottieBg && (
+          <PopupLottieBackground
+            url={activePopup.lottieBgUrl}
+            opacity={lottieBgOpacity}
+            speed={lottieBgSpeed}
+            loop={lottieBgLoop}
+            className="z-[1]"
+          />
         )}
 
         <div className="relative z-10">
@@ -428,6 +555,7 @@ export default function PopupSystem() {
               src={activePopup.imageUrl.trim()}
               alt="Imagen Popup"
               referrerPolicy="no-referrer"
+              style={imageBlurPx > 0 ? { filter: `blur(${imageBlurPx}px)` } : undefined}
               className="w-full h-full object-cover"
             />
           </div>
@@ -442,15 +570,15 @@ export default function PopupSystem() {
               {activePopup.badgeText}
             </span>
           )}
-          <button onClick={handleClose} className={`${isFullBackground ? 'text-white/80 hover:text-white' : 'text-neutral-400 hover:text-carbon'} cursor-pointer`}>
+          <button onClick={handleClose} className="text-neutral-400 hover:text-carbon cursor-pointer">
             <X size={16} />
           </button>
         </div>
 
-        <h4 className="font-extrabold text-base text-carbon mb-1" style={{ color: isFullBackground ? '#FFFFFF' : (activePopup.textColor || '#1A1C1A') }}>
+        <h4 className="font-extrabold text-base text-carbon mb-1" style={{ color: resolvedTextColor }}>
           {activePopup.title}
         </h4>
-        <p className="text-xs text-neutral-600 font-light mb-4" style={{ color: isFullBackground ? '#E2E8F0' : (activePopup.subtitleColor || '#4A5568') }}>
+        <p className="text-xs text-neutral-600 font-light mb-4" style={{ color: resolvedSubtitleColor }}>
           {activePopup.subtitle}
         </p>
 
